@@ -58,8 +58,8 @@ return [
 
         // The homepage's strip and the gallery page. The shop's own works
         // (uploads) take the first places; the design's fill the rest.
-        'gallery_home' => ['photos/p11', 'photos/p02', 'photos/p15', 'photos/p12', 'photos/p16', 'photos/p10', 'photos/p05'],
-        'gallery_page' => ['photos/p11', 'photos/p02', 'photos/p15', 'photos/p05', 'photos/p12', 'photos/p16', 'photos/p18', 'photos/p10', 'photos/p06', 'photos/p08', 'photos/p03'],
+        'gallery_home' => ['photos/p11', 'photos/p14s', 'photos/p02', 'photos/p15', 'photos/p12', 'photos/p16', 'photos/p10', 'photos/p05'],
+        'gallery_page' => ['photos/p11', 'photos/p14s', 'photos/p02', 'photos/p15', 'photos/p05', 'photos/p12', 'photos/p16', 'photos/p18', 'photos/p10', 'photos/p06', 'photos/p08', 'photos/p03'],
 
         // The four featured service cards. Matched to a service by its name,
         // first match wins, each photo used once; a service matching none
@@ -67,14 +67,21 @@ return [
         'services' => [
             'match' => [
                 'fade' => 'photos/p11',
+                'beard' => 'photos/p14s',
                 'shave|towel|razor' => 'posters/v4',
                 'haircut|cut' => 'photos/p02',
             ],
             'spare' => ['photos/p10', 'photos/p12', 'photos/p15', 'photos/p16'],
         ],
 
-        // "Watch the work". Not CMS: nothing in the dashboard manages video.
-        'videos' => [],
+        // "Watch the work" (home and gallery). Not CMS: nothing in the
+        // dashboard manages video. Each clip has the design's own poster.
+        'videos' => [
+            ['video' => 'video/v1', 'poster' => 'posters/v1'],
+            ['video' => 'video/v2', 'poster' => 'posters/v2'],
+            ['video' => 'video/v3', 'poster' => 'posters/v3'],
+            ['video' => 'video/v4', 'poster' => 'posters/v4'],
+        ],
 
         // The background music (off until somebody turns it on).
         'music' => 'audio/shop-loop',

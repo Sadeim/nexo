@@ -157,30 +157,41 @@ class DesignMediaTest extends TestCase
 
     public function test_the_video_section_is_posters_with_no_video_in_the_html(): void
     {
-        $poster = Media::get('posters/v1');
-        $this->assertNotNull($poster, 'posters/v1 is not built');
-
-        Media::fake(Media::assets() + [
-            'video/v1' => ['type' => 'video', 'path' => 'video/v1.mp4', 'v' => 'abcd1234', 'bytes' => 1],
-        ]);
-        config(['site.design.videos' => [
-            ['video' => 'video/v1', 'poster' => 'posters/v1'],
-            ['video' => 'video/v1', 'poster' => 'posters/v1'],
-        ]]);
+        $clips = config('site.design.videos');
+        $this->assertCount(4, $clips, 'The design draws four clips.');
 
         $body = $this->get('/')->assertOk()->getContent();
 
         $this->assertStringContainsString('id="videos"', $body);
-        $this->assertSame(2, substr_count($body, 'data-video="'));
-        $this->assertStringContainsString('data-video="'.asset(Media::DIR.'/video/v1.mp4').'?v=abcd1234"', $body);
+        $this->assertSame(4, substr_count($body, 'data-video="'));
 
-        // Posters, lazy; and no <video> until site.js decides there should be.
-        $this->assertStringContainsString('frontend_assets/media/posters/v1-464.webp', $body);
+        foreach ($clips as $clip) {
+            // The clip's URL, fingerprinted, waiting in data-video…
+            $this->assertStringContainsString('data-video="'.Media::fileUrl($clip['video']).'"', $body);
+            // …over its poster.
+            $this->assertStringContainsString(Media::DIR.'/'.$clip['poster'].'-464.webp', $body);
+        }
+
+        // No <video> until site.js decides there should be one, and every
+        // poster lazy: on a phone this section costs four small images.
         $this->assertStringNotContainsString('<video', $body);
-        preg_match('#data-video="[^"]+">\s*<img[^>]*>#s', $body, $first);
-        $this->assertStringContainsString('loading="lazy"', $first[0]);
+        preg_match_all('#data-video="[^"]+">\s*<img[^>]*>#s', $body, $posters);
+        $this->assertCount(4, $posters[0]);
+        foreach ($posters[0] as $poster) {
+            $this->assertStringContainsString('loading="lazy"', $poster);
+        }
 
         // The gallery page draws the same clips.
-        $this->assertSame(2, substr_count($this->get(route('gallery'))->getContent(), 'data-video="'));
+        $this->assertSame(4, substr_count($this->get(route('gallery'))->getContent(), 'data-video="'));
+    }
+
+    public function test_a_clip_whose_files_were_never_built_is_left_out(): void
+    {
+        config(['site.design.videos' => [
+            ['video' => 'video/v1', 'poster' => 'posters/v1'],
+            ['video' => 'video/nope', 'poster' => 'posters/v2'],
+        ]]);
+
+        $this->assertSame(1, substr_count($this->get('/')->getContent(), 'data-video="'));
     }
 }

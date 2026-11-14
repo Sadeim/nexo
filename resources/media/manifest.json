@@ -359,6 +359,60 @@
                 }
             }
         },
+        "photos/p13s": {
+            "type": "image",
+            "width": 1200,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p13s-320.webp",
+                    "v": "0cebb7cc",
+                    "bytes": 15080
+                },
+                "640": {
+                    "path": "photos/p13s-640.webp",
+                    "v": "ae3da5c6",
+                    "bytes": 40512
+                },
+                "960": {
+                    "path": "photos/p13s-960.webp",
+                    "v": "dfbcb232",
+                    "bytes": 72778
+                },
+                "1200": {
+                    "path": "photos/p13s-1200.webp",
+                    "v": "0426753d",
+                    "bytes": 121112
+                }
+            }
+        },
+        "photos/p14s": {
+            "type": "image",
+            "width": 1200,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p14s-320.webp",
+                    "v": "dd575914",
+                    "bytes": 13718
+                },
+                "640": {
+                    "path": "photos/p14s-640.webp",
+                    "v": "a481d37c",
+                    "bytes": 33844
+                },
+                "960": {
+                    "path": "photos/p14s-960.webp",
+                    "v": "19d1f607",
+                    "bytes": 57890
+                },
+                "1200": {
+                    "path": "photos/p14s-1200.webp",
+                    "v": "6dc481f1",
+                    "bytes": 88738
+                }
+            }
+        },
         "photos/p15": {
             "type": "image",
             "width": 768,
@@ -551,6 +605,30 @@
                     "bytes": 25444
                 }
             }
+        },
+        "video/v1": {
+            "type": "video",
+            "path": "video/v1.mp4",
+            "v": "50a713f9",
+            "bytes": 1126847
+        },
+        "video/v2": {
+            "type": "video",
+            "path": "video/v2.mp4",
+            "v": "707bf186",
+            "bytes": 1115058
+        },
+        "video/v3": {
+            "type": "video",
+            "path": "video/v3.mp4",
+            "v": "10e29ad3",
+            "bytes": 1413371
+        },
+        "video/v4": {
+            "type": "video",
+            "path": "video/v4.mp4",
+            "v": "8d510e40",
+            "bytes": 1031368
         }
     }
 }

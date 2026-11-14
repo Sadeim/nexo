@@ -119,7 +119,7 @@ class DesignDataMigrationsTest extends TestCase
         $kate = Employee::factory()->create(['name' => 'Kate', 'slug' => 'kate', 'title' => null, 'photo_path' => null]);
         $eddie = Employee::factory()->create(['name' => 'EDDIE', 'slug' => 'eddie', 'title' => 'Master barber', 'bio' => null, 'photo_path' => '/uploads/store/barbers/6af1d675b64d0.webp']);
         $ali = Employee::factory()->create(['name' => 'ALI', 'slug' => 'ali', 'title' => 'Barber', 'photo_path' => null]);
-        $medhi = Employee::factory()->create(['name' => 'MEDHI', 'slug' => 'medhi', 'title' => null, 'photo_path' => null]);
+        $medhi = Employee::factory()->create(['name' => 'MEDHI', 'slug' => 'medhi', 'title' => null, 'photo_path' => null, 'public_profile' => false]);
         $count = Employee::count();
 
         $migration = $this->migration('2026_11_15_090100_apply_design_barber_profiles');
@@ -132,15 +132,38 @@ class DesignDataMigrationsTest extends TestCase
         $this->assertStringStartsWith('Eddie is the master barber at Nexo.', $eddie->fresh()->bio);
         $this->assertSame('/uploads/store/barbers/6af1d675b64d0.webp', $eddie->fresh()->photo_path, 'Eddie keeps his own photo.');
 
-        // No design portrait: initials, untouched. Not the same first name: untouched.
+        // No design portrait: initials, untouched.
         $this->assertNull($ali->fresh()->photo_path);
-        $this->assertNull($medhi->fresh()->photo_path);
+
+        // MEDHI is the design's Mehdi: spelled its way, portrait, title — and
+        // still hidden.
+        $mehdi = $medhi->fresh();
+        $this->assertSame('Mehdi', $mehdi->name);
+        $this->assertSame('medhi', $mehdi->slug);
+        $this->assertSame('frontend_assets/media/barbers/mehdi-820.webp', $mehdi->photo_path);
+        $this->assertSame('Barber', $mehdi->title);
+        $this->assertFalse((bool) $mehdi->public_profile);
+        $this->assertFileExists(public_path('frontend_assets/media/barbers/mehdi-820.webp'));
 
         // Nobody created (no Muse).
         $this->assertSame($count, Employee::count());
 
         // The portrait it points at is a file the site actually has.
         $this->assertFileExists(public_path('frontend_assets/media/barbers/kate-960.webp'));
+    }
+
+    public function test_down_puts_medhi_back_as_he_was(): void
+    {
+        $medhi = Employee::factory()->create(['name' => 'MEDHI', 'slug' => 'medhi', 'title' => null, 'photo_path' => null]);
+        $migration = $this->migration('2026_11_15_090100_apply_design_barber_profiles');
+
+        $migration->up();
+        $migration->down();
+
+        $back = $medhi->fresh();
+        $this->assertSame('MEDHI', $back->name);
+        $this->assertNull($back->photo_path);
+        $this->assertNull($back->title);
     }
 
     public function test_a_profile_the_shop_has_edited_is_left_alone_and_down_undoes_only_its_own(): void

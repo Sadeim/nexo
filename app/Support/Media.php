@@ -138,16 +138,6 @@ class Media
         self::$assets = null;
     }
 
-    /**
-     * Tests only: read these entries in place of the manifest, until flush().
-     *
-     * @param  array<string, array<string, mixed>>  $assets
-     */
-    public static function fake(array $assets): void
-    {
-        self::$assets = $assets;
-    }
-
     /** @param array{path:string, v:string} $file */
     private static function url(array $file): string
     {
