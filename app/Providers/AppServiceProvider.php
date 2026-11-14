@@ -5,8 +5,15 @@ namespace App\Providers;
 use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Service;
+use App\Models\BookingSetting;
+use App\Models\EmployeeDayOverride;
+use App\Models\EmployeeWeeklyHour;
+use App\Models\OpeningHour;
 use App\Models\Setting;
+use App\Models\ShopClosure;
 use App\Services\CheckoutService;
+use App\Services\EmployeeAvailability;
+use App\Services\ShopSettings;
 use App\Services\Payment\PaymentGateways\PaymentGatewayManager;
 use App\Services\Payment\PaymentGateways\TelrGateway;
 use App\Support\Portal;
@@ -24,7 +31,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-
+        /*
+         * Singletons, because both memoise.
+         *
+         * ShopSettings caches the dials and the week; EmployeeAvailability
+         * memoises the day's roster, which one page asks about once per slot.
+         * A fresh instance per resolution would throw that away and turn a
+         * page of thirty time chips back into a page of queries.
+         */
+        $this->app->singleton(ShopSettings::class);
+        $this->app->singleton(EmployeeAvailability::class);
     }
 
     /**
@@ -35,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
         if(env('APP_SECURE')){
             URL::forceScheme('https');
         }
+
+        $this->forgetShopCachesOnWrite();
 
         View::composer('*', function ($view) {
             $settings = new Setting();
@@ -128,5 +146,40 @@ class AppServiceProvider extends ServiceProvider
                 'portalIsManager' => (bool) $employee?->isManager(),
             ]);
         });
+    }
+
+    /**
+     * Drop the cached shop settings whenever anything they are built from
+     * changes.
+     *
+     * Hung off the models rather than called from the controllers, so it
+     * happens however a row is written — either settings form, a migration,
+     * an artisan command, tinker at three in the morning. A cache that is
+     * only invalidated by the screen that usually changes it is a cache that
+     * is wrong the one time somebody uses a different door.
+     */
+    private function forgetShopCachesOnWrite(): void
+    {
+        $availability = fn () => $this->app->resolved(EmployeeAvailability::class)
+            ? $this->app->make(EmployeeAvailability::class)->flush()
+            : null;
+
+        foreach ([BookingSetting::class, OpeningHour::class, ShopClosure::class] as $model) {
+            $model::saved(function () use ($availability) {
+                ShopSettings::forget();
+                $availability();
+            });
+            $model::deleted(function () use ($availability) {
+                ShopSettings::forget();
+                $availability();
+            });
+        }
+
+        // The barbers' own hours do not touch the settings cache, but they do
+        // invalidate a roster that has already been worked out this request.
+        foreach ([EmployeeWeeklyHour::class, EmployeeDayOverride::class] as $model) {
+            $model::saved($availability);
+            $model::deleted($availability);
+        }
     }
 }

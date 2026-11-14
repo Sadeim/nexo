@@ -31,7 +31,7 @@ class SlotUniquenessTest extends TestCase
     {
         parent::setUp();
 
-        $this->slots = new BookingSlotService();
+        $this->slots = app(BookingSlotService::class);
         $this->travelTo('2026-11-10 08:00:00');
     }
 

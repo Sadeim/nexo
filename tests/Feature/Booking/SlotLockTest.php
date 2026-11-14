@@ -36,7 +36,7 @@ class SlotLockTest extends TestCase
 
     public function test_the_lock_names_the_slot_not_the_table(): void
     {
-        $slots = new BookingSlotService();
+        $slots = app(BookingSlotService::class);
 
         $this->assertSame(
             'booking:2026-11-11|10:00:00',
@@ -46,7 +46,7 @@ class SlotLockTest extends TestCase
 
     public function test_the_same_slot_written_two_ways_yields_one_lock_name(): void
     {
-        $slots = new BookingSlotService();
+        $slots = app(BookingSlotService::class);
 
         // If these differed, the two requests would not queue and the lock
         // would be decorative.
@@ -58,7 +58,7 @@ class SlotLockTest extends TestCase
 
     public function test_different_slots_get_different_locks(): void
     {
-        $slots = new BookingSlotService();
+        $slots = app(BookingSlotService::class);
 
         $this->assertNotSame(
             $slots->slotLockName(self::WEDNESDAY, '10:00'),
@@ -76,6 +76,13 @@ class SlotLockTest extends TestCase
 
             public function __construct(private bool $acquires)
             {
+                // The service now takes its hours and its roster as
+                // collaborators. This double overrides the lock methods and
+                // nothing else, so it still needs real ones behind it.
+                parent::__construct(
+                    app(\App\Services\ShopSettings::class),
+                    app(\App\Services\EmployeeAvailability::class),
+                );
             }
 
             protected function acquireSlotLock(string $name): bool
@@ -179,7 +186,7 @@ class SlotLockTest extends TestCase
 
     public function test_acquire_issues_get_lock_named_for_the_slot(): void
     {
-        $slots  = new BookingSlotService();
+        $slots  = app(BookingSlotService::class);
         $method = new ReflectionMethod($slots, 'acquireSlotLock');
         $method->setAccessible(true);
 
@@ -204,7 +211,7 @@ class SlotLockTest extends TestCase
     {
         Log::spy();
 
-        $slots  = new BookingSlotService();
+        $slots  = app(BookingSlotService::class);
         $method = new ReflectionMethod($slots, 'releaseSlotLock');
         $method->setAccessible(true);
 
@@ -223,7 +230,7 @@ class SlotLockTest extends TestCase
 
     public function test_on_sqlite_the_work_still_runs_without_a_lock(): void
     {
-        $slots = new BookingSlotService();
+        $slots = app(BookingSlotService::class);
 
         $this->assertSame('sqlite ok', $slots->withSlotLock(self::WEDNESDAY, '10:00', fn () => 'sqlite ok'));
     }

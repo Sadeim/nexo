@@ -408,7 +408,17 @@ class PortalController extends Controller
     {
         $slots = app(BookingSlotService::class);
 
-        [$open, $lastStart] = $slots->workingWindow($day->toDateString());
+        $window = $slots->workingWindow($day->toDateString());
+
+        // The shop is shut that day — a closure, or a weekday it does not
+        // open. There is no working day to draw, and the bookings list above
+        // still shows anything already in the diary for it.
+        if ($window === null) {
+            return [];
+        }
+
+        [$open, $lastStart] = $window;
+        $step = $slots->slotMinutes();
 
         // Grouped once, so the loop below is a lookup rather than a scan.
         $byMinute = collect($bookings)->groupBy(function ($booking) {
@@ -419,7 +429,7 @@ class PortalController extends Controller
 
         $rows = [];
 
-        for ($minute = $open; $minute <= $lastStart; $minute += BookingSlotService::BOOKING_DURATION_MINUTES) {
+        for ($minute = $open; $minute <= $lastStart; $minute += $step) {
             $rows[] = [
                 'minute' => $minute,
                 'label' => Carbon::createFromTime(intdiv($minute, 60), $minute % 60)->format('g:i A'),

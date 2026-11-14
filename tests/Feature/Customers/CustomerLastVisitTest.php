@@ -163,11 +163,18 @@ class CustomerLastVisitTest extends TestCase
         $this->booking($c, '2026-10-15', '16:20:00');
         $this->assertNull($c->fresh()->last_visit_at);
 
-        // Now they book their next one through the form.
+        /*
+         * Now they book their next one through the form.
+         *
+         * Ten days out, not fifty: the diary has a horizon now
+         * (ShopSettings::max_advance_days, 14 by default) and a date beyond
+         * it is refused — correctly, but it would make this a test of the
+         * horizon rather than of last_visit_at.
+         */
         $this->postJson(route('bookings.store'), [
             'first_name' => 'Omar',
             'phone' => '2246698063',
-            'date' => '2026-12-30',
+            'date' => '2026-11-20',
             'time' => '10:00',
             'service_id' => $this->service->id,
         ])->assertOk();
@@ -182,10 +189,11 @@ class CustomerLastVisitTest extends TestCase
     /** And the booking they just made is not itself a visit. */
     public function test_booking_ahead_leaves_the_last_visit_alone(): void
     {
+        // Inside the booking horizon — see the note in the test above.
         $this->postJson(route('bookings.store'), [
             'first_name' => 'Omar',
             'phone' => '2246698063',
-            'date' => '2026-12-30',
+            'date' => '2026-11-20',
             'time' => '10:00',
             'service_id' => $this->service->id,
         ])->assertOk();

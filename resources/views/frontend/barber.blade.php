@@ -124,7 +124,11 @@
                             <li class="flex items-baseline justify-between gap-4 py-3">
                                 <span class="font-inter text-ivory">{{ $entry['days'] }}</span>
                                 <span class="font-inter text-ivory/70 whitespace-nowrap">
-                                    {{ $entry['open'] }} &ndash; {{ $entry['close'] }}
+                                    @if ($entry['closed'])
+                                        Closed
+                                    @else
+                                        {{ $entry['open'] }} &ndash; {{ $entry['close'] }}
+                                    @endif
                                 </span>
                             </li>
                         @endforeach

@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Employee;
 use App\Services\BookingSlotService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsShopHours;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
 class BookingSlotServiceTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsShopHours;
 
     private const WEDNESDAY = '2026-11-11';
     private const SUNDAY    = '2026-11-15';
@@ -35,7 +37,16 @@ class BookingSlotServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->slots = new BookingSlotService();
+        /*
+         * The hours these tests were written against are no longer in the
+         * code — they are rows, and the shop's real ones (Google's) are
+         * seeded by a migration. Putting the old constants back makes every
+         * assertion below mean what it meant when it was written: Mon–Sat
+         * 9:00 to a 7:40 last slot, Sunday 10:00 to 4:40.
+         */
+        $this->seedLegacyShopHours();
+
+        $this->slots = app(BookingSlotService::class);
 
         // Fix the clock well before the Wednesday under test so no slot counts
         // as already started.
@@ -53,7 +64,7 @@ class BookingSlotServiceTest extends TestCase
     {
         $this->publishBarbers(3);
 
-        $this->assertSame(3, $this->slots->capacity());
+        $this->assertSame(3, $this->slots->capacity(self::WEDNESDAY, '10:00'));
     }
 
     public function test_capacity_falls_back_to_one_when_nobody_is_published(): void
@@ -62,7 +73,7 @@ class BookingSlotServiceTest extends TestCase
         // otherwise setting up the POS would quietly open extra chairs.
         Employee::factory()->count(4)->create();
 
-        $this->assertSame(1, $this->slots->capacity());
+        $this->assertSame(1, $this->slots->capacity(self::WEDNESDAY, '10:00'));
     }
 
     public function test_capacity_ignores_inactive_and_unpublished_barbers(): void
@@ -71,7 +82,7 @@ class BookingSlotServiceTest extends TestCase
         Employee::factory()->published()->inactive()->create();
         Employee::factory()->create();
 
-        $this->assertSame(2, $this->slots->capacity());
+        $this->assertSame(2, $this->slots->capacity(self::WEDNESDAY, '10:00'));
     }
 
     // ---------- "any available barber" ----------
@@ -99,7 +110,7 @@ class BookingSlotServiceTest extends TestCase
     {
         Booking::factory()->at(self::WEDNESDAY, '11:00:00')->create();
 
-        $this->assertSame(1, $this->slots->capacity());
+        $this->assertSame(1, $this->slots->capacity(self::WEDNESDAY, '10:00'));
         $this->assertFalse($this->slots->isSlotValidAndAvailable(self::WEDNESDAY, '11:00'));
         $this->assertTrue($this->slots->isSlotValidAndAvailable(self::WEDNESDAY, '11:20'));
     }

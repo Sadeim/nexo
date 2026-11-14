@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Booking;
-use App\Models\Employee;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -15,14 +14,24 @@ use Illuminate\Support\Facades\Log;
  *
  * Everything that decides whether a slot is bookable goes through here: the
  * public slot list, the server-side guard in storeBooking, and the admin's
- * barber-assignment dropdown. Opening hours and the appointment length live
- * here as constants so no caller invents a second copy of them.
+ * barber-assignment dropdown.
+ *
+ * WHERE THE HOURS COME FROM
+ * Not from here any more. The opening hours, the slot length, how far ahead
+ * the diary runs and whether online booking is on at all are rows Ahmed
+ * edits (App\Services\ShopSettings), and who is actually in on a given day
+ * is the barbers' own schedules (App\Services\EmployeeAvailability). This
+ * class is the rule, not the data. It used to carry four hard-coded minute
+ * constants while an opening_hours table sat beside it saying something
+ * different; whichever of those two a reader found, the other one existed.
  *
  * CAPACITY
- * The shop can serve as many customers at once as it has published barbers,
- * so one slot holds `capacity()` bookings rather than one. With no published
- * barbers the capacity is 1, which is how the shop behaved before barbers
- * existed and keeps the site bookable while profiles are being set up.
+ * The shop can serve as many customers at once as it has barbers ON THAT
+ * DAY, at THAT TIME — so capacity is a question about a specific minute, not
+ * a headcount. A slot where four barbers are published but three are off
+ * holds one booking. With no published barbers at all the capacity is 1,
+ * which is how the shop behaved before barbers existed and keeps the site
+ * bookable while profiles are being set up.
  *
  * A booking either names a barber or means "any available barber" (NULL).
  * That gives two questions, and a slot must pass both:
@@ -61,15 +70,6 @@ use Illuminate\Support\Facades\Log;
  */
 class BookingSlotService
 {
-    /** How long one appointment occupies a barber. */
-    public const BOOKING_DURATION_MINUTES = 20;
-
-    /** Opening hours as minutes from midnight. Last values are SLOT STARTS. */
-    public const WEEKDAY_OPEN_MINUTE      = 9 * 60;        //  9:00 AM
-    public const WEEKDAY_LAST_SLOT_MINUTE = 19 * 60 + 40;  //  7:40 PM start
-    public const SUNDAY_OPEN_MINUTE       = 10 * 60;       // 10:00 AM
-    public const SUNDAY_LAST_SLOT_MINUTE  = 16 * 60 + 40;  //  4:40 PM start
-
     /** A booking in this state frees its slot again. */
     public const STATUS_CANCELLED = 'cancelled';
 
@@ -81,70 +81,110 @@ class BookingSlotService
      */
     public const SLOT_LOCK_TIMEOUT_SECONDS = 5;
 
+    public function __construct(
+        private readonly ShopSettings $shop,
+        private readonly EmployeeAvailability $availability,
+    ) {}
+
     // ---------- Opening hours ----------
 
     /**
-     * Opening minute and last bookable slot start for a given date.
+     * How long one appointment occupies a barber, and the step of the grid.
      *
-     * @return array{0:int,1:int}
+     * Was a constant. It is a setting now because twenty minutes is a fact
+     * about how this shop cuts hair, not about this software, and the person
+     * who would change it cannot deploy.
      */
-    public function workingWindow(string $date): array
+    public function slotMinutes(): int
     {
-        return Carbon::parse($date)->isSunday()
-            ? [self::SUNDAY_OPEN_MINUTE, self::SUNDAY_LAST_SLOT_MINUTE]
-            : [self::WEEKDAY_OPEN_MINUTE, self::WEEKDAY_LAST_SLOT_MINUTE];
+        return $this->shop->slotMinutes();
     }
 
     /**
-     * Display-ready opening hours, so a page showing them reads these
-     * constants instead of restating them.
+     * Opening minute and last bookable slot start for a date.
      *
-     * The closing time shown is when the last appointment ENDS, which is what
-     * a customer means by "closes at", not the last slot start.
+     * NULL when the shop is shut that day — a weekday marked closed, or a
+     * one-off closure. Callers have to say what they do about that rather
+     * than being handed a window that quietly produces no slots.
      *
-     * @return array<int,array{days:string,open:string,close:string}>
+     * @return array{0:int,1:int}|null
+     */
+    public function workingWindow(string $date): ?array
+    {
+        $window = $this->shop->windowFor($date);
+        $lastSlot = $this->shop->lastSlotMinuteFor($date);
+
+        if ($window === null || $lastSlot === null) {
+            return null;
+        }
+
+        return [$window[0], $lastSlot];
+    }
+
+    /**
+     * Display-ready opening hours for the footer, the contact page and the
+     * barber page.
+     *
+     * The closing time shown is when the DOOR closes, not when the last
+     * appointment starts, because that is what a customer means by "closes
+     * at". Consecutive identical days are collapsed into one line.
+     *
+     * @return array<int,array{days:string,open:?string,close:?string,closed:bool}>
      */
     public function shopHours(): array
     {
-        $fmt = fn (int $minutes): string => Carbon::createFromTime(
-            intdiv($minutes, 60),
-            $minutes % 60
-        )->format('g:i A');
-
-        return [
-            [
-                'days'  => 'Monday – Saturday',
-                'open'  => $fmt(self::WEEKDAY_OPEN_MINUTE),
-                'close' => $fmt(self::WEEKDAY_LAST_SLOT_MINUTE + self::BOOKING_DURATION_MINUTES),
-            ],
-            [
-                'days'  => 'Sunday',
-                'open'  => $fmt(self::SUNDAY_OPEN_MINUTE),
-                'close' => $fmt(self::SUNDAY_LAST_SLOT_MINUTE + self::BOOKING_DURATION_MINUTES),
-            ],
-        ];
+        return $this->shop->displayHours();
     }
 
     public function isTimeInWorkingHours(string $date, string $time): bool
     {
-        [$openMin, $lastSlotMin] = $this->workingWindow($date);
+        $window = $this->workingWindow($date);
+
+        if ($window === null) {
+            return false;
+        }
+
         $minutes = $this->toMinutes($time);
 
-        return $minutes >= $openMin && $minutes <= $lastSlotMin;
+        return $minutes >= $window[0] && $minutes <= $window[1];
+    }
+
+    /**
+     * Is this date one the public form may offer at all?
+     *
+     * Four separate reasons it might not be, and the customer-facing answer
+     * is the same for all of them: no times today.
+     */
+    public function isBookableDate(string $date): bool
+    {
+        return $this->shop->onlineBookingEnabled()
+            && $this->shop->isWithinBookingWindow($date)
+            && $this->workingWindow($date) !== null;
     }
 
     // ---------- Capacity ----------
 
     /**
-     * How many customers the shop can serve in one slot.
+     * How many customers the shop can serve at this exact time.
      *
-     * Falls back to 1 when nobody is published, so the site stays bookable
+     * The count of barbers actually on the roster for that minute — off days,
+     * late starts and early finishes included. A date and time are required
+     * because the answer genuinely differs between them; a headcount that
+     * ignored the day was the old lie that let the form sell a slot on an
+     * afternoon when everybody was out.
+     *
+     * Falls back to 1 when NOBODY is published, so the site stays bookable
      * while profiles are being filled in rather than silently refusing every
-     * slot.
+     * slot. That fallback is about an empty barbers table, not an empty
+     * roster: four barbers who are all off is a capacity of zero, correctly.
      */
-    public function capacity(): int
+    public function capacity(string $date, string $time): int
     {
-        return max(1, Employee::publicBarbers()->count());
+        if (! $this->availability->hasPublishedBarbers($date)) {
+            return 1;
+        }
+
+        return $this->availability->availableBarbersAt($date, $time)->count();
     }
 
     // ---------- Availability ----------
@@ -162,16 +202,35 @@ class BookingSlotService
         ?int $barberId = null,
         bool $forUpdate = false
     ): bool {
+        // Everything the slot list refuses, the guard refuses too: booking
+        // switched off, a date past the diary's horizon, a closure, a day the
+        // shop does not open. A stale page must not be able to post past any
+        // of them.
+        if (! $this->isBookableDate($date)) {
+            return false;
+        }
+
         if (!$this->isTimeInWorkingHours($date, $time)) {
             return false;
         }
 
         $slotStart = $this->toMinutes($time);
 
-        // A slot that has already started is gone. The slot list has always
-        // hidden these; the server guard used to accept them, so a stale page
-        // could book a time that had passed.
-        if ($this->hasStarted($date, $slotStart)) {
+        // A slot that has already started — or is closer than the shop's lead
+        // time — is gone. The slot list has always hidden these; the server
+        // guard used to accept them, so a stale page could book a time that
+        // had passed.
+        if ($this->isTooSoon($date, $slotStart)) {
+            return false;
+        }
+
+        /*
+         * A named barber has to be in. Capacity alone cannot answer this: the
+         * shop can have room at 4pm and this particular barber still be at
+         * the dentist, and before the roster existed the form would happily
+         * sell them.
+         */
+        if ($barberId !== null && ! $this->barberIsOnDuty($barberId, $date, $time)) {
             return false;
         }
 
@@ -179,8 +238,22 @@ class BookingSlotService
             $this->occupantsOfDay($date, $forUpdate),
             $slotStart,
             $barberId,
-            $this->capacity()
+            $this->capacity($date, $time)
         );
+    }
+
+    /**
+     * Is this barber on the roster at this minute?
+     *
+     * Reads the roster rather than the employee, so an id that is not
+     * published, not active, or not in that day all answer false the same
+     * way — and an id that does not exist cannot get a true.
+     */
+    private function barberIsOnDuty(int $barberId, string $date, string $time): bool
+    {
+        return $this->availability
+            ->availableBarbersAt($date, $time)
+            ->contains(fn ($barber) => (int) $barber->id === $barberId);
     }
 
     /**
@@ -196,22 +269,42 @@ class BookingSlotService
      */
     public function getAvailableSlots(string $date, ?int $barberId = null): array
     {
+        // A day the shop is shut, a date beyond the horizon, or booking
+        // switched off entirely: no times, and the page says why.
+        if (! $this->isBookableDate($date)) {
+            return [];
+        }
+
         [$openMin, $lastSlotMin] = $this->workingWindow($date);
 
         $occupants = $this->occupantsOfDay($date);
-        $capacity  = $this->capacity();
+        $step = $this->slotMinutes();
 
         $slots = [];
 
-        for ($m = $openMin; $m <= $lastSlotMin; $m += self::BOOKING_DURATION_MINUTES) {
-            if ($this->hasStarted($date, $m)) {
+        for ($m = $openMin; $m <= $lastSlotMin; $m += $step) {
+            if ($this->isTooSoon($date, $m)) {
                 continue;
             }
 
+            $time = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+
+            /*
+             * Capacity is read per slot, because the roster changes through
+             * the day: three barbers at noon and one at six is three
+             * bookable chairs and then one. The roster itself is loaded once
+             * for the whole date (EmployeeAvailability memoises it), so this
+             * is arithmetic rather than a query per row.
+             */
+            $open = $barberId !== null
+                ? $this->barberIsOnDuty($barberId, $date, $time)
+                : true;
+
             $slots[] = [
-                'value'    => sprintf('%02d:%02d', intdiv($m, 60), $m % 60),
+                'value'    => $time,
                 'label'    => Carbon::createFromTime(intdiv($m, 60), $m % 60)->format('g:i A'),
-                'disabled' => !$this->slotIsOpen($occupants, $m, $barberId, $capacity),
+                'disabled' => ! $open
+                    || ! $this->slotIsOpen($occupants, $m, $barberId, $this->capacity($date, $time)),
             ];
         }
 
@@ -447,14 +540,22 @@ class BookingSlotService
      */
     private function overlapsSlot(int $bookingStart, int $slotStart): bool
     {
-        $length = self::BOOKING_DURATION_MINUTES;
+        $length = $this->slotMinutes();
 
         return $bookingStart < $slotStart + $length
             && $bookingStart + $length > $slotStart;
     }
 
-    /** Is this slot in the past? Only ever true for today. */
-    private function hasStarted(string $date, int $slotStart): bool
+    /**
+     * Is this slot in the past, or too close to now to take?
+     *
+     * The shop's lead time is how much notice it wants; at the default of
+     * zero this is exactly the old rule — a slot that has started is gone —
+     * and only ever true for today. Set it to thirty and the next half hour
+     * stops being bookable online, which is how a shop stops a customer
+     * turning up at a chair that is already occupied by them.
+     */
+    private function isTooSoon(string $date, int $slotStart): bool
     {
         $now = Carbon::now();
 
@@ -462,7 +563,7 @@ class BookingSlotService
             return false;
         }
 
-        return $slotStart <= $now->hour * 60 + $now->minute;
+        return $slotStart <= $now->hour * 60 + $now->minute + $this->shop->minLeadMinutes();
     }
 
     private function toMinutes(string $time): int
