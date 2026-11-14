@@ -29,7 +29,12 @@
     var toggles = Array.prototype.slice.call(document.querySelectorAll('[data-music-toggle]'));
     if (!audio || !toggles.length) return;
 
-    var KEY = 'nexo.music';
+    // v2 since the music became on-by-default (14 Nov 2026). The first
+    // version saved its state as every page closed — "off" included, for
+    // visitors who had never touched the speaker — so under the old key
+    // everybody who had visited would look like somebody who turned it off.
+    // Only an "off" chosen under this key counts.
+    var KEY = 'nexo.music.v2';
     // Every event a browser counts as the visitor activating the page: a
     // mouse press, a finger lifting from a tap, a key.
     var GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
@@ -51,6 +56,8 @@
     function write() {
         try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode: this page only */ }
     }
+
+    try { localStorage.removeItem('nexo.music'); } catch (e) { /* the old key; nothing to tidy */ }
 
     var state = read();
     var blocked = false;     // the booking form's step 4+
