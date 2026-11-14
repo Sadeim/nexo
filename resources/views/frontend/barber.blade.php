@@ -45,6 +45,7 @@
             'classes'  => '',
             'initials' => 'text-[clamp(96px,14vw,176px)]',
             'eager'    => true,
+            'priority' => true,
         ])
     </div>
 
@@ -125,11 +126,14 @@
                 @foreach ($shopHours as $entry)
                     <div class="flex justify-between gap-4">
                         <span>{{ $entry['days'] }}</span>
+                        {{-- Shortened the way the footer shortens them
+                             ("9 am – 7 pm"), so the two never disagree in
+                             form either. --}}
                         <span class="whitespace-nowrap text-paper-muted">
                             @if ($entry['closed'])
                                 Closed
                             @else
-                                {{ $entry['open'] }} &ndash; {{ $entry['close'] }}
+                                {{ \App\View\Composers\SiteChrome::short($entry['open']) }} &ndash; {{ \App\View\Composers\SiteChrome::short($entry['close']) }}
                             @endif
                         </span>
                     </div>

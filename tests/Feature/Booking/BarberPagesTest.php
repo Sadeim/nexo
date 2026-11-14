@@ -113,9 +113,9 @@ class BarberPagesTest extends TestCase
             ->assertOk()
             // Uppercased by CSS, not in the markup.
             ->assertSee('Shop hours')
-            ->assertSee('9:00 AM')
+            ->assertSee('9 am')
             // Last slot starts 7:40 PM and runs 20 minutes.
-            ->assertSee('8:00 PM');
+            ->assertSee('8 pm');
     }
 
     public function test_the_page_sets_its_own_title_and_meta(): void

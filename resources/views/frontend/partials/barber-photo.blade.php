@@ -12,7 +12,10 @@
       $barber   Employee
       $classes  extra classes for the wrapper (aspect ratio, filters)
       $initials font size class for the fallback text
-      $eager    true for the one photo that is the page's largest image
+      $eager    true for a photo above the fold — not lazy. Only the barber
+                page's own photo also asks for high priority (pass
+                'priority' => true); a row of four high-priority images
+                is no priority at all.
 --}}
 @php
     $classes  = $classes  ?? 'aspect-[4/5]';
@@ -30,7 +33,8 @@
     <img src="{{ asset($barber->photo_path) }}"
          alt="{{ $barber->name }}"
          width="640" height="800"
-         @if ($eager) fetchpriority="high" @else loading="lazy" decoding="async" @endif
+         @if (! empty($priority)) fetchpriority="high" @elseif (! $eager) loading="lazy" @endif
+         decoding="async"
          class="h-full w-full object-cover {{ $classes }}">
 @else
     <div class="flex h-full w-full items-center justify-center bg-stripes {{ $classes }}"

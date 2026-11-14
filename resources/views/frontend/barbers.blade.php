@@ -30,9 +30,12 @@
             @else
                 <div class="grid grid-cols-2 gap-[clamp(8px,2vw,16px)] md:grid-cols-3 xl:grid-cols-4">
                     @foreach ($barbers as $barber)
+                        {{-- The first row is above the fold on a desk, and
+                             a lazy photo there is the page's slowest paint. --}}
                         @include('frontend.partials.barber-card', [
                             'barber' => $barber,
                             'off' => in_array((int) $barber->id, $offToday, true),
+                            'eager' => $loop->index < 4,
                         ])
                     @endforeach
                 </div>

@@ -5,15 +5,19 @@
     barber's own hours (EmployeeAvailability), not from anything typed into a
     profile, so it is true on the day it is shown.
 
-    Expects: $barber (Employee), $off (bool)
+    Expects: $barber (Employee), $off (bool), $eager (bool — for the cards a
+             page shows above the fold, where a lazy photo is a slow one)
 --}}
-@php $off = $off ?? false; @endphp
+@php
+    $off = $off ?? false;
+    $eager = $eager ?? false;
+@endphp
 
 <article class="flex flex-col overflow-hidden rounded bg-surface" data-barber-card="{{ $barber->slug }}">
     <a href="{{ route('barbers.show', $barber->slug) }}"
        class="relative block aspect-[4/5] overflow-hidden {{ $off ? 'grayscale brightness-[.7]' : '' }}"
        tabindex="-1" aria-hidden="true">
-        @include('frontend.partials.barber-photo', ['barber' => $barber, 'classes' => '', 'initials' => 'text-[72px]'])
+        @include('frontend.partials.barber-photo', ['barber' => $barber, 'classes' => '', 'initials' => 'text-[72px]', 'eager' => $eager])
 
         @if ($off)
             <span class="tag absolute left-4 top-4">Off today</span>
