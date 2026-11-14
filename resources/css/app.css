@@ -1,0 +1,188 @@
+/*
+ * The public site's stylesheet source.
+ *
+ * Compiled by scripts/build-frontend.mjs into
+ * public/frontend_assets/css/app.css, which is committed: the host has no
+ * Node, and deploy.sh must never need it.
+ *
+ * The @font-face rules are generated (fonts.generated.css) rather than
+ * written here, because each font URL carries its own content hash. This host
+ * caches static files for seven days without revalidating, so a font that
+ * changes has to change its URL — the same rule App\Support\Asset applies to
+ * every script and stylesheet.
+ */
+
+@import './fonts.generated.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html {
+        @apply bg-ink text-paper font-sans antialiased;
+        -webkit-text-size-adjust: 100%;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        @apply m-0 bg-ink text-body;
+    }
+
+    /* Jumping to #services should not hide the heading under the sticky bar. */
+    [id] {
+        scroll-margin-top: 88px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        html {
+            scroll-behavior: smooth;
+        }
+    }
+
+    ::selection {
+        @apply bg-gold text-ink;
+    }
+
+    /*
+     * One visible focus style for everything. Gold on near-black passes the
+     * 3:1 non-text contrast bar with room to spare, and a keyboard user should
+     * never have to guess where they are.
+     */
+    :focus-visible {
+        outline: 2px solid theme('colors.gold.DEFAULT');
+        outline-offset: 2px;
+    }
+
+    h1, h2, h3, h4 {
+        @apply m-0 font-display font-normal uppercase;
+    }
+
+    a {
+        @apply text-gold transition-colors;
+    }
+
+    a:hover {
+        @apply text-gold-hover;
+    }
+
+    img, video {
+        @apply block max-w-full;
+    }
+}
+
+@layer components {
+    /* ---------- layout ---------- */
+
+    .wrap {
+        @apply mx-auto w-full max-w-content;
+    }
+
+    .band {
+        @apply px-gutter py-section;
+    }
+
+    /* ---------- type ---------- */
+
+    .eyebrow {
+        @apply text-label font-bold uppercase tracking-eyebrow text-gold;
+    }
+
+    .headline {
+        @apply font-display text-display-l uppercase;
+    }
+
+    /* The one gold word in a headline. */
+    .accent {
+        @apply text-gold;
+    }
+
+    .label {
+        @apply text-label font-bold uppercase tracking-label;
+    }
+
+    /* ---------- buttons ---------- */
+
+    .btn {
+        @apply inline-flex h-btn items-center justify-center rounded px-10 text-center text-[14px] font-extrabold uppercase tracking-label no-underline transition-colors;
+    }
+
+    .btn-gold {
+        @apply btn bg-gold text-ink;
+    }
+
+    .btn-gold:hover {
+        @apply bg-gold-hover text-ink;
+    }
+
+    .btn-ghost {
+        @apply btn border border-paper text-paper;
+    }
+
+    .btn-ghost:hover {
+        @apply border-gold text-gold;
+    }
+
+    /* "Book with Eddie" — the smaller gold outline. */
+    .btn-line {
+        @apply inline-flex min-h-tap items-center justify-center rounded border border-gold px-6 py-1.5 text-center text-[13px] font-extrabold uppercase leading-tight tracking-label text-gold no-underline transition-colors;
+    }
+
+    .btn-line:hover {
+        @apply bg-gold text-ink;
+    }
+
+    .btn[disabled],
+    .btn[aria-disabled='true'] {
+        @apply pointer-events-none bg-line text-paper-muted;
+    }
+
+    /* ---------- forms ---------- */
+
+    .field {
+        @apply block h-14 w-full rounded border border-line bg-surface px-4 text-[17px] font-medium text-paper outline-none transition-colors placeholder:text-paper-dim;
+    }
+
+    .field:focus {
+        @apply border-gold;
+    }
+
+    .field[aria-invalid='true'] {
+        @apply border-danger;
+    }
+
+    textarea.field {
+        @apply h-auto min-h-[144px] py-4 leading-normal;
+    }
+
+    /* ---------- small pieces ---------- */
+
+    .tag {
+        @apply inline-flex items-center rounded border border-line-strong bg-ink px-3 py-1.5 text-[11px] font-bold uppercase tracking-tag text-paper;
+    }
+
+    .stars {
+        @apply tracking-[.1em] text-gold;
+    }
+
+    /* A dotted leader between a name and its price, as on a menu board. */
+    .leader {
+        @apply flex-1 -translate-y-1 border-b border-dotted border-line-strong;
+    }
+}
+
+@layer utilities {
+    .text-pretty {
+        text-wrap: pretty;
+    }
+
+    .text-balance {
+        text-wrap: balance;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .motion-safe-marquee {
+            animation: none !important;
+        }
+    }
+}
