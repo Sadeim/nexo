@@ -250,6 +250,77 @@ class PublicSite
     }
 
     /**
+     * One barber's day, for the card on their page.
+     *
+     * Every part of it is an answer the booking page would also give: their
+     * hours from EmployeeAvailability, the next free time from the same slot
+     * service the form fetches. So "Next opening 2:30 PM" here is a time the
+     * form will actually offer.
+     *
+     *   shut   the shop is closed today
+     *   off    the shop is open and this barber is not in
+     *   in     in today — with the next free time, or none left
+     *
+     * @return array{state:string, hours:?string, next:?string, back:?string}
+     */
+    public function barberToday(Employee $barber): array
+    {
+        $today = Carbon::today()->toDateString();
+        $window = $this->availability->windowFor($barber, $today);
+
+        if (! $this->shop->isOpenOn($today)) {
+            return ['state' => 'shut', 'hours' => null, 'next' => null, 'back' => $this->nextDayIn($barber)];
+        }
+
+        if ($window === null) {
+            return ['state' => 'off', 'hours' => null, 'next' => null, 'back' => $this->nextDayIn($barber)];
+        }
+
+        $next = null;
+
+        // Only when the form is taking bookings: with it switched off there is
+        // no "next opening" to offer, only the hours.
+        if ($this->shop->onlineBookingEnabled()) {
+            $open = collect(app(BookingSlotService::class)->getAvailableSlots($today, (int) $barber->id))
+                ->first(fn (array $slot) => empty($slot['disabled']));
+
+            $next = $open['label'] ?? null;
+        }
+
+        return [
+            'state' => 'in',
+            'hours' => $this->clock($window[0]).' – '.$this->clock($window[1]),
+            'next' => $next,
+            'back' => $next === null ? $this->nextDayIn($barber) : null,
+        ];
+    }
+
+    /** "Thursday", or "Thu, Dec 3" further out; null if not within the diary. */
+    private function nextDayIn(Employee $barber): ?string
+    {
+        $today = Carbon::today();
+
+        for ($i = 1; $i <= $this->shop->maxAdvanceDays(); $i++) {
+            $day = $today->copy()->addDays($i);
+
+            if ($this->availability->windowFor($barber, $day->toDateString()) !== null) {
+                if ($i === 1) {
+                    return 'tomorrow';
+                }
+
+                return $i < 7 ? $day->format('l') : $day->format('D, M j');
+            }
+        }
+
+        return null;
+    }
+
+    private function clock(int $minutes): string
+    {
+        return strtolower(str_replace(':00', '', Carbon::createFromTime(intdiv($minutes, 60), $minutes % 60)->format('g:i A')));
+    }
+
+    /**
      * Run a read and fall back to an empty answer.
      *
      * The homepage is the site. A CMS table that cannot be read — a migration

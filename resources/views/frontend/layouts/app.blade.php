@@ -91,9 +91,15 @@
         @include('frontend.partials.footer')
     @endif
 
+    {{-- A page may give the bar its own words and destination — the
+         barber's page says "Book with Eddie" and goes to /book?barber=eddie.
+         Sections are stored escaped, so they are printed raw here. --}}
     @hasSection('no_book_bar')
     @else
-        @include('frontend.partials.book-bar')
+        @include('frontend.partials.book-bar', [
+            'bookBarLabel' => View::hasSection('book_bar_label') ? View::yieldContent('book_bar_label') : null,
+            'bookBarBarber' => View::hasSection('book_bar_barber') ? View::yieldContent('book_bar_barber') : null,
+        ])
     @endif
 
     <script src="{{ \App\Support\Asset::url('frontend_assets/js/site.js') }}" defer></script>

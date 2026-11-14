@@ -4,6 +4,7 @@ namespace Tests\Feature\Booking;
 
 use App\Models\Employee;
 use App\Models\Service;
+use App\Models\Setting;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -97,7 +98,9 @@ class BarberPagesTest extends TestCase
         $this->get(route('barbers.show', $barber->slug))
             ->assertOk()
             ->assertSee('Skin Fade')
-            ->assertSee('$35.00')
+            // Whole dollars, as the design's menu board prints them.
+            ->assertSee('$35')
+            ->assertDontSee('$35.00')
             ->assertSee('Beard Trim')
             ->assertDontSee('Not A Specialty');
     }
@@ -108,7 +111,8 @@ class BarberPagesTest extends TestCase
 
         $this->get(route('barbers.show', $barber->slug))
             ->assertOk()
-            ->assertSee('SHOP HOURS')
+            // Uppercased by CSS, not in the markup.
+            ->assertSee('Shop hours')
             ->assertSee('9:00 AM')
             // Last slot starts 7:40 PM and runs 20 minutes.
             ->assertSee('8:00 PM');
@@ -121,12 +125,40 @@ class BarberPagesTest extends TestCase
             'bio'  => 'Fifteen years of scissor work and a very steady hand.',
         ]);
 
+        // With no photo the page falls back to the site's own icon.
+        Setting::create(['key' => 'browser_icon', 'value' => 'uploads/store/icon.png']);
+
         $response = $this->get(route('barbers.show', $barber->slug));
 
         $response->assertOk()
             ->assertSee('<title>Sami Nasser — Barber at Nexo Barbershop</title>', false)
-            ->assertSee('Fifteen years of scissor work', false)
-            ->assertSee('og:image', false);
+            ->assertSee('<meta name="description" content="Fifteen years of scissor work', false)
+            ->assertSee('<meta property="og:image" content="'.asset('uploads/store/icon.png').'">', false);
+
+        // One description, not the layout's AND the page's.
+        $this->assertSame(1, substr_count($response->getContent(), 'name="description"'));
+    }
+
+    public function test_the_barbers_own_photo_is_the_share_image(): void
+    {
+        $barber = Employee::factory()->published()->create(['photo_path' => 'uploads/barbers/sami.webp']);
+
+        $this->get(route('barbers.show', $barber->slug))
+            ->assertOk()
+            ->assertSee('<meta property="og:image" content="'.asset('uploads/barbers/sami.webp').'">', false);
+    }
+
+    /**
+     * With nothing to point at, no tag — rather than the site root, which is
+     * what the old fallback produced when the icon setting was empty.
+     */
+    public function test_no_share_image_at_all_is_no_tag(): void
+    {
+        $barber = Employee::factory()->published()->create();
+
+        $this->get(route('barbers.show', $barber->slug))
+            ->assertOk()
+            ->assertDontSee('og:image', false);
     }
 
     public function test_a_barber_without_a_photo_falls_back_to_initials(): void

@@ -95,7 +95,7 @@ class AppServiceProvider extends ServiceProvider
          * The header, footer and closed banner need more, and only the
          * layout uses them — composed there once, inherited by its partials.
          */
-        View::composer('frontend.*', fn ($view) => $view->with('site', \App\Support\Site::current()));
+        View::composer(['frontend.*', 'errors.404'], fn ($view) => $view->with('site', \App\Support\Site::current()));
         View::composer('frontend.layouts.app', \App\View\Composers\SiteChrome::class);
 
         $this->bootPortal();

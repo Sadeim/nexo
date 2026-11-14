@@ -1,138 +1,151 @@
 @extends('frontend.layouts.app')
 
+{{-- One barber — Barber Profile.dc.html, on the barber's own row. --}}
+
 @section('title', $barber->name . ' — Barber at Nexo Barbershop')
+
+{{-- Search results get the opening of the bio, trimmed on a word boundary so
+     it does not stop mid-word. --}}
+@section('description', $barber->bio
+    ? Str::limit(preg_replace('/\s+/', ' ', strip_tags($barber->bio)), 155)
+    : $barber->name . ($barber->title ? ', ' . $barber->title : '') . ' at Nexo Barbershop, Arlington Heights.')
+
+@section('book_bar_label', 'Book with ' . $barber->first_name)
+@section('book_bar_barber', $barber->slug)
 
 @push('meta')
     @php
-        // Search results get the opening of the bio, trimmed on a word
-        // boundary so it does not stop mid-word.
         $description = $barber->bio
             ? Str::limit(preg_replace('/\s+/', ' ', strip_tags($barber->bio)), 155)
             : $barber->name . ($barber->title ? ', ' . $barber->title : '') . ' at Nexo Barbershop, Arlington Heights.';
 
-        // A barber with no photo falls back to the site's own OG image rather
-        // than leaving the tag off, which renders as a bare grey link.
+        // A barber with no photo falls back to the site's own icon rather than
+        // leaving the tag off, which renders as a bare grey link.
         $ogImage = $barber->photo_path
             ? asset($barber->photo_path)
-            : asset($settings->valueOf('browser_icon'));
+            : $site->url('browser_icon');
     @endphp
-    <meta name="description" content="{{ $description }}">
     <meta property="og:type" content="profile">
     <meta property="og:title" content="{{ $barber->name }} — Barber at Nexo Barbershop">
     <meta property="og:description" content="{{ $description }}">
-    <meta property="og:image" content="{{ $ogImage }}">
+    @if ($ogImage)
+        <meta property="og:image" content="{{ $ogImage }}">
+    @endif
     <meta property="og:url" content="{{ route('barbers.show', $barber->slug) }}">
     <meta name="twitter:card" content="summary_large_image">
 @endpush
 
 @section('content')
-    <section class="relative bg-evergreen py-16 lg:py-24 overflow-hidden">
-        <div class="absolute inset-0">
-            <img src="{{ asset($settings->valueOf('green_background')) }}" alt="Background pattern"
-                class="w-full h-full object-cover">
-        </div>
+<div class="wrap grid items-start gap-[clamp(32px,5vw,80px)] px-gutter pb-section pt-[clamp(24px,4vw,64px)] md:grid-cols-2">
 
-        <div class="container mx-auto px-4 md:px-8 lg:px-12 xl:px-32 relative z-10">
-            <div class="mb-8">
-                <a href="{{ route('home') }}#barbers"
-                   class="font-inter text-ivory/70 text-sm hover:text-ivory transition-colors">
-                    &larr; All barbers
-                </a>
-            </div>
+    {{-- The photo is this page's largest image, so it is not lazy. --}}
+    <div class="aspect-[4/5] overflow-hidden rounded {{ ($today['state'] ?? null) === 'off' ? 'grayscale' : '' }}">
+        @include('frontend.partials.barber-photo', [
+            'barber'   => $barber,
+            'classes'  => '',
+            'initials' => 'text-[clamp(96px,14vw,176px)]',
+            'eager'    => true,
+        ])
+    </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
-                <!-- Photo -->
-                <div class="lg:col-span-5">
-                    <div class="overflow-hidden">
-                        @include('frontend.partials.barber-photo', [
-                            'barber'   => $barber,
-                            'classes'  => 'aspect-[4/5]',
-                            'initials' => 'text-8xl',
-                        ])
-                    </div>
-                </div>
-
-                <!-- Details -->
-                <div class="lg:col-span-7">
-                    <h1 class="font-league-gothic text-ivory text-5xl lg:text-6xl tracking-widest">
-                        {{ $barber->name }}
-                    </h1>
-
-                    @if ($barber->title)
-                        <p class="font-inter text-crimson text-lg mt-2 uppercase tracking-wider">{{ $barber->title }}</p>
-                    @endif
-
-                    @if ($barber->bio)
-                        <div class="font-inter text-ivory/80 leading-relaxed mt-6">
-                            {{-- Escaped first, then newlines become breaks: the bio is
-                                 free text typed by the owner, not markup. --}}
-                            {!! nl2br(e($barber->bio)) !!}
-                        </div>
-                    @endif
-
-                    <!-- Book -->
-                    <div class="mt-8">
-                        <a href="{{ route('book', ['barber' => $barber->slug]) }}"
-                           class="book-now-btn btn-gold">
-                            Book with {{ $barber->first_name }}
-                        </a>
-                    </div>
-
-                    @if ($barber->instagram)
-                        <div class="mt-6">
-                            <a href="https://instagram.com/{{ $barber->instagram }}"
-                               target="_blank" rel="noopener noreferrer"
-                               class="font-inter text-ivory/70 hover:text-crimson transition-colors inline-flex items-center gap-2">
-                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 1.17.053 1.805.249 2.227.415.56.217.96.477 1.382.9.422.421.682.82.9 1.38.166.423.362 1.058.415 2.228.058 1.266.07 1.646.07 4.85s-.012 3.584-.07 4.85c-.053 1.17-.249 1.805-.415 2.227-.218.56-.478.96-.9 1.382-.422.422-.822.682-1.382.9-.422.166-1.057.362-2.227.415-1.266.058-1.646.07-4.85.07s-3.584-.012-4.85-.07c-1.17-.053-1.805-.249-2.227-.415-.56-.218-.96-.478-1.382-.9-.422-.422-.682-.822-.9-1.382-.166-.422-.362-1.057-.415-2.227-.058-1.266-.07-1.646-.07-4.85s.012-3.584.07-4.85c.053-1.17.249-1.805.415-2.227.218-.56.478-.96.9-1.382.422-.422.822-.682 1.382-.9.422-.166 1.057-.362 2.227-.415 1.266-.058 1.646-.07 4.85-.07zm0 3.838a6 6 0 100 12 6 6 0 000-12zm0 9.9a3.9 3.9 0 110-7.8 3.9 3.9 0 010 7.8zm7.65-10.137a1.44 1.44 0 11-2.88 0 1.44 1.44 0 012.88 0z"/>
-                                </svg>
-                                &#64;{{ $barber->instagram }}
-                            </a>
-                        </div>
-                    @endif
-                </div>
-            </div>
-
-            <!-- Specialties + hours -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 mt-16">
-                @if ($specialties->isNotEmpty())
-                    <div class="lg:col-span-7">
-                        <h2 class="font-league-gothic text-ivory text-3xl tracking-widest mb-5">SPECIALTIES</h2>
-                        <ul class="divide-y divide-ivory/15">
-                            @foreach ($specialties as $service)
-                                <li class="flex items-baseline justify-between gap-4 py-3">
-                                    <span class="font-inter text-ivory">{{ $service->name }}</span>
-                                    <span class="font-league-gothic text-ivory text-2xl tracking-wide whitespace-nowrap">
-                                        @if ($service->price !== null)
-                                            ${{ number_format((float) $service->price, 2) }}
-                                        @else
-                                            &mdash;
-                                        @endif
-                                    </span>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
+    <div class="flex flex-col gap-8">
+        <div class="flex flex-col gap-2">
+            <a href="{{ route('barbers.index') }}"
+               class="mb-4 self-start text-label font-semibold uppercase tracking-label text-paper-muted no-underline hover:text-paper">
+                &larr; All barbers
+            </a>
+            <span class="eyebrow">{{ $barber->title ?: 'Barber' }}</span>
+            <div class="flex flex-wrap items-end gap-4">
+                <h1 class="text-[clamp(96px,14vw,176px)] leading-[.84]">{{ $barber->first_name }}</h1>
+                @if (($today['state'] ?? null) === 'off')
+                    <span class="tag mb-3">Off today</span>
                 @endif
-
-                <div class="{{ $specialties->isNotEmpty() ? 'lg:col-span-5' : 'lg:col-span-7' }}">
-                    <h2 class="font-league-gothic text-ivory text-3xl tracking-widest mb-5">SHOP HOURS</h2>
-                    <ul class="divide-y divide-ivory/15">
-                        @foreach ($shopHours as $entry)
-                            <li class="flex items-baseline justify-between gap-4 py-3">
-                                <span class="font-inter text-ivory">{{ $entry['days'] }}</span>
-                                <span class="font-inter text-ivory/70 whitespace-nowrap">
-                                    @if ($entry['closed'])
-                                        Closed
-                                    @else
-                                        {{ $entry['open'] }} &ndash; {{ $entry['close'] }}
-                                    @endif
-                                </span>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
             </div>
+            @if ($barber->first_name !== $barber->name)
+                {{-- The display face shows the first name, as the design
+                     does; the full name stays on the page for search and for
+                     anybody asking for him by it. --}}
+                <span class="text-[15px] text-paper-muted">{{ $barber->name }}</span>
+            @endif
         </div>
-    </section>
+
+        {{-- Today, from his own hours and the same slots /book offers. --}}
+        @if ($today)
+            <div class="flex items-center gap-3 rounded bg-surface p-4 text-[15px]" data-barber-today="{{ $today['state'] }}">
+                <span class="h-2 w-2 flex-none rounded-full {{ $today['state'] === 'in' ? 'bg-ok' : 'bg-paper-dim' }}" aria-hidden="true"></span>
+                <span>
+                    @php
+                        // "in again tomorrow", "in again on Thursday".
+                        $when = ($today['back'] ?? null) === 'tomorrow' ? 'tomorrow' : 'on '.($today['back'] ?? '');
+                    @endphp
+                    @if ($today['state'] === 'in')
+                        <strong>In today, {{ $today['hours'] }}.</strong>
+                        @if ($today['next'])
+                            Next opening {{ $today['next'] }}.
+                        @elseif ($today['back'])
+                            No openings left today — in again {{ $when }}.
+                        @else
+                            No openings left today.
+                        @endif
+                    @elseif ($today['state'] === 'off')
+                        <strong>Off today.</strong>
+                        @if ($today['back'])
+                            Back {{ $today['back'] }}.
+                        @endif
+                    @else
+                        <strong>The shop is closed today.</strong>
+                        @if ($today['back'])
+                            {{ $barber->first_name }} is in {{ $when }}.
+                        @endif
+                    @endif
+                </span>
+            </div>
+        @endif
+
+        @if ($barber->bio)
+            {{-- Escaped first, then newlines become breaks: the bio is free
+                 text typed by the owner, not markup. --}}
+            <p class="m-0 max-w-[560px] text-[17px] leading-[1.65] text-pretty">{!! nl2br(e($barber->bio)) !!}</p>
+        @endif
+
+        <a href="{{ route('book', ['barber' => $barber->slug]) }}" class="book-now-btn btn-gold self-start">
+            Book with {{ $barber->first_name }}
+        </a>
+
+        @if ($specialties->isNotEmpty())
+            <div>
+                <h2 class="mb-2 text-display-s tracking-[.02em]">Specialties</h2>
+                @include('frontend.partials.price-list', ['items' => $specialties, 'withDuration' => true, 'single' => true])
+            </div>
+        @endif
+
+        <div class="grid gap-8 sm:grid-cols-2">
+            <div class="flex flex-col gap-3 text-[15px]">
+                <span class="text-[12px] font-bold uppercase tracking-[.2em] text-gold">Shop hours</span>
+                @foreach ($shopHours as $entry)
+                    <div class="flex justify-between gap-4">
+                        <span>{{ $entry['days'] }}</span>
+                        <span class="whitespace-nowrap text-paper-muted">
+                            @if ($entry['closed'])
+                                Closed
+                            @else
+                                {{ $entry['open'] }} &ndash; {{ $entry['close'] }}
+                            @endif
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+
+            @if ($barber->instagram)
+                <div class="flex flex-col gap-3 text-[15px]">
+                    <span class="text-[12px] font-bold uppercase tracking-[.2em] text-gold">Instagram</span>
+                    <a href="https://instagram.com/{{ $barber->instagram }}" target="_blank" rel="noopener noreferrer"
+                       class="font-semibold text-paper no-underline hover:text-gold">
+                        &#64;{{ $barber->instagram }} <span aria-hidden="true">↗</span>
+                    </a>
+                </div>
+            @endif
+        </div>
+    </div>
+</div>
 @endsection

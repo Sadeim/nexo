@@ -106,25 +106,7 @@
 
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach ($services->take(4) as $service)
-                        <a href="{{ route('book', ['service' => $service->id]) }}"
-                           class="book-now-btn group relative isolate flex aspect-[4/3] flex-col justify-end gap-2 overflow-hidden rounded p-6 text-paper no-underline outline outline-1 outline-transparent hover:text-paper hover:outline-gold md:aspect-[3/4]">
-                            @if ($service->image)
-                                <img src="{{ asset($service->image) }}" alt="" loading="lazy" decoding="async"
-                                     width="600" height="800"
-                                     class="absolute inset-0 -z-20 h-full w-full object-cover">
-                            @else
-                                <div class="bg-stripes absolute inset-0 -z-20"></div>
-                            @endif
-                            <div class="absolute inset-0 -z-10 bg-gradient-to-b from-transparent from-35% to-ink/90" aria-hidden="true"></div>
-
-                            <span class="font-display text-display-m uppercase leading-[.95]">{{ $service->name }}</span>
-                            @if ($service->displayDescription())
-                                <span class="line-clamp-3 text-[15px] leading-normal">{{ $service->displayDescription() }}</span>
-                            @endif
-                            <span class="mt-2 text-label font-bold uppercase tracking-tag text-gold">
-                                @if ($service->displayPrice()) From {{ $service->displayPrice() }} · @endif Book →
-                            </span>
-                        </a>
+                        @include('frontend.partials.service-card', ['service' => $service])
                     @endforeach
                 </div>
 

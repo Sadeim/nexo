@@ -231,10 +231,14 @@ class BookingEntryPointsTest extends TestCase
     public function test_the_templates_contain_the_expected_booking_triggers(): void
     {
         $expected = [
-            'home.blade.php'                   => 3,  // hero, each service card, closing call
+            'home.blade.php'                   => 2,  // hero, closing call
+            'services.blade.php'               => 1,  // Book now under the price list
+            'gallery.blade.php'                => 1,  // "Book your cut"
+            'contact.blade.php'                => 1,  // Book now beside directions
             'barbers.blade.php'                => 1,  // the empty state's "book a time"
             'barber.blade.php'                 => 1,  // the profile page's own button
             'book-confirmed.blade.php'         => 1,  // "Book another"
+            'partials/service-card.blade.php'  => 1,  // each featured service, with ?service=
             'partials/header.blade.php'        => 1,  // Book now in the bar
             'partials/footer.blade.php'        => 1,  // Book now under Explore
             'partials/book-bar.blade.php'      => 1,  // the phone's sticky bar

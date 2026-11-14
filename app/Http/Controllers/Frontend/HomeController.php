@@ -78,24 +78,32 @@ class HomeController extends Controller
         ]);
     }
 
+    /** Services & prices: the same services table the homepage and /book read. */
     public function services()
     {
-        $data['services'] = Service::get();
+        $site = app(PublicSite::class);
 
-        $data['works'] = Work::where('is_featured', 1)->get();
-
-        $data['sections'] = Section::whereIn('key', [
-            'services_section',
-        ])->get()->keyBy('key');
-
-        return view('frontend.services', $data);
+        return view('frontend.services', [
+            'services' => PublicSite::safely(fn () => $site->services(), collect()),
+            'packages' => PublicSite::safely(fn () => $site->packages(), collect()),
+        ]);
     }
 
+    /**
+     * The gallery: every work with a photo, featured first.
+     *
+     * The old page showed only the works NOT marked featured, because the
+     * featured ones were on the homepage. The homepage now shows a handful
+     * and links here, so this page shows them all.
+     */
     public function gallery()
     {
-        $data['works'] = Work::where('is_featured', 0)->get();
+        $site = app(PublicSite::class);
 
-        return view('frontend.gallery', $data);
+        return view('frontend.gallery', [
+            'works' => PublicSite::safely(fn () => $site->gallery(), collect()),
+            'videos' => $site->videos(),
+        ]);
     }
 
     // Get all active services for the booking form
@@ -404,15 +412,41 @@ class HomeController extends Controller
         ], 200);
     }
 
+    /**
+     * Contact. The hours are ShopSettings', through the same formatting the
+     * footer uses; the photos are the contact page's own image and the about
+     * block's two, all from the dashboard.
+     */
     public function contactUs()
     {
-        $data['sections'] = Section::whereIn('key', [
-            'contact_page',
+        $site = app(PublicSite::class);
 
-        ])->get()->keyBy('key');
+        $contactImage = PublicSite::safely(
+            fn () => Section::where('key', 'contact_page')->value('image'),
+            null
+        );
 
+        $photos = collect([$contactImage ? asset($contactImage) : null])
+            ->concat(PublicSite::safely(fn () => $site->shopPhotos(), []))
+            ->filter()
+            ->unique()
+            ->take(3)
+            ->values()
+            ->all();
 
-        return view('frontend.contact', $data);
+        $address = \App\Support\Site::current()->address();
+        $placeId = config('site.google.place_id');
+
+        return view('frontend.contact', [
+            'hours' => PublicSite::safely(fn () => app(\App\View\Composers\SiteChrome::class)->footerHours(), []),
+            'photos' => $photos,
+            // Directions to the place itself when Google knows it, which
+            // lands on the shop's listing rather than a pin on the street.
+            'directionsUrl' => $address
+                ? 'https://www.google.com/maps/dir/?api=1&destination='.rawurlencode($address)
+                    .($placeId ? '&destination_place_id='.rawurlencode($placeId) : '')
+                : null,
+        ]);
     }
 
 

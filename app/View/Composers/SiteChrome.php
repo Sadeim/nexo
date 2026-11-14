@@ -27,9 +27,22 @@ class SiteChrome
         $view->with([
             'site' => Site::current(),
             'siteNav' => $this->nav(),
-            'shopBanner' => $this->banner(),
-            'footerHours' => $this->footerHours(),
+            // Never allowed to throw. This layout also draws the 404 page,
+            // and an error page that errors is a 500 on top of a 404.
+            'shopBanner' => $this->safely(fn () => $this->banner(), null),
+            'footerHours' => $this->safely(fn () => $this->footerHours(), []),
         ]);
+    }
+
+    private function safely(callable $read, mixed $fallback): mixed
+    {
+        try {
+            return $read();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $fallback;
+        }
     }
 
     /**
@@ -97,7 +110,7 @@ class SiteChrome
      *
      * @return list<array{days:string, hours:string}>
      */
-    private function footerHours(): array
+    public function footerHours(): array
     {
         return array_map(fn (array $row) => [
             'days' => $row['days'],

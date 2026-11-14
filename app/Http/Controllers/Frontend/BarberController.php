@@ -41,12 +41,17 @@ class BarberController extends Controller
     {
         $barber = Employee::publicBarbers()->where('slug', $slug)->firstOrFail();
 
+        $site = app(PublicSite::class);
+
         return view('frontend.barber', [
             'barber'      => $barber,
             'specialties' => $barber->specialtyServices(),
             // Read from the service rather than restated here, so the page
             // cannot drift out of step with what the booking form accepts.
             'shopHours'   => app(BookingSlotService::class)->shopHours(),
+            // In, off, or the shop shut — and the next free time, from the
+            // same slot service the booking page asks.
+            'today'       => PublicSite::safely(fn () => $site->barberToday($barber), null),
         ]);
     }
 }
