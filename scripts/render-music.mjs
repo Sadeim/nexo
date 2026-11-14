@@ -98,11 +98,14 @@ lowpass(buffer, 1100, 1);
 
 const keep = buffer.subarray(KEEP_FROM * RATE, (KEEP_FROM + KEEP_SECONDS) * RATE);
 
-// Peak at -6 dBFS. The page plays it at volume 0.35, which puts it near
-// -15 dBFS: background, under a conversation, as the design intended.
+// Peak at about -15 dBFS: background, under a conversation, as the design
+// intended. The quietness is IN the file, not set by the page: iPhones
+// ignore an <audio>'s volume and play at the phone's own, so a file that
+// relied on volume = 0.35 would be three times as loud there as anywhere
+// else. (-6 dB, times 0.35.)
 let peak = 0;
 for (const s of keep) peak = Math.max(peak, Math.abs(s));
-const scale = Math.pow(10, -6 / 20) / peak;
+const scale = Math.pow(10, -6 / 20) * 0.35 / peak;
 
 const pcm = Buffer.alloc(keep.length * 2);
 keep.forEach((s, i) => pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(s * scale * 32767))), i * 2));

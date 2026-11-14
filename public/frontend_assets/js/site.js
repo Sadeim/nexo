@@ -1,8 +1,7 @@
 /*
  * The public site's shell behaviour. Small on purpose: every page is
  * server-rendered and works without this file. What it adds is a menu that
- * opens on a phone and videos that only download on a wide screen, once they
- * are on it.
+ * opens on a phone and videos that only download once they are on screen.
  *
  * Loaded with `defer` on every page, fingerprinted by App\Support\Asset.
  */
@@ -52,18 +51,19 @@
     /*
      * "Watch the work" arrives as four poster images (partials/video-grid),
      * each box carrying its clip's URL in data-video. Nothing is a <video>
-     * until this decides it should be:
+     * until this decides it should be: as a box scrolls into view, a muted,
+     * looping, inline clip is laid over its poster and played; it pauses
+     * when it leaves. On every screen — phones included (the shop's call,
+     * 14 Nov 2026) — except for anybody who asked their system for reduced
+     * motion, who keeps the posters.
      *
-     *   - 860px and wider, and no request for reduced motion: as a box scrolls
-     *     into view a muted, looping, inline clip is laid over its poster and
-     *     played; it pauses when it leaves, and again if the window narrows.
-     *   - a phone, or reduced motion: the poster stays. No video is fetched.
-     *
-     * Muted + inline + playsinline is the only combination every browser
-     * will play without a tap.
+     * Safari is the strict one, so the clip is built the way it insists on:
+     * muted and playsinline as ATTRIBUTES, set before the source. Even then
+     * an iPhone in Low Power Mode, or Safari set to "Never Auto-Play",
+     * refuses — so a refused clip is retried on the visitor's first tap
+     * anywhere, and until then the poster simply stays.
      */
     var boxes = document.querySelectorAll('[data-video]');
-    var desk = window.matchMedia('(min-width: 860px)');
     var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function clipFor(box) {
@@ -72,15 +72,16 @@
 
         var poster = box.querySelector('img');
         video = document.createElement('video');
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.setAttribute('loop', '');
+        video.setAttribute('preload', 'metadata');
+        video.setAttribute('aria-hidden', 'true');
         video.muted = true;
         video.defaultMuted = true;
-        video.loop = true;
         video.playsInline = true;
-        video.setAttribute('playsinline', '');
-        video.setAttribute('muted', '');
-        video.setAttribute('aria-hidden', 'true');
-        video.preload = 'metadata';
-        if (poster) video.poster = poster.currentSrc || poster.src;
+        if (poster) video.setAttribute('poster', poster.currentSrc || poster.src);
         video.className = 'absolute inset-0 h-full w-full object-cover';
         video.src = box.getAttribute('data-video');
         box.appendChild(video);
@@ -89,6 +90,29 @@
 
     if (boxes.length && !still && 'IntersectionObserver' in window) {
         var visible = new Set();
+        var refused = false;
+
+        var start = function (box) {
+            var video = clipFor(box);
+            var playing = video.play();
+            if (playing && playing.catch) {
+                playing.catch(function () {
+                    // Blocked (Low Power Mode, "Never Auto-Play"): the poster
+                    // stays, and the first tap anywhere tries again.
+                    if (!refused) {
+                        refused = true;
+                        ['touchend', 'click', 'keydown'].forEach(function (type) {
+                            document.addEventListener(type, retry, { capture: true, once: true });
+                        });
+                    }
+                });
+            }
+        };
+
+        var retry = function () {
+            refused = false;
+            visible.forEach(start);
+        };
 
         var watcher = new IntersectionObserver(function (entries) {
             entries.forEach(function (entry) {
@@ -96,9 +120,7 @@
 
                 if (entry.isIntersecting) {
                     visible.add(box);
-                    if (!desk.matches) return;
-                    var playing = clipFor(box).play();
-                    if (playing && playing.catch) playing.catch(function () {});
+                    start(box);
                 } else {
                     visible.delete(box);
                     var video = box.querySelector('video');
@@ -108,18 +130,5 @@
         }, { threshold: 0.35 });
 
         boxes.forEach(function (box) { watcher.observe(box); });
-
-        var onDesk = function (event) {
-            boxes.forEach(function (box) {
-                var video = box.querySelector('video');
-                if (!event.matches) {
-                    if (video && !video.paused) video.pause();
-                } else if (visible.has(box)) {
-                    var playing = clipFor(box).play();
-                    if (playing && playing.catch) playing.catch(function () {});
-                }
-            });
-        };
-        if (desk.addEventListener) desk.addEventListener('change', onDesk);
     }
 })();

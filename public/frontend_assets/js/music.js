@@ -14,7 +14,8 @@
  *   - Somebody who asked their system for reduced motion never gets it
  *     started for them: the speaker shows off, and only their own tap on it
  *     plays.
- *   - Quiet: volume 0.35, looped.
+ *   - Quiet, looped. The quiet is in the file (about -15 dBFS peak), because
+ *     iPhones ignore a page's volume setting.
  *   - Never on the booking form's details step and after (step 4+: the phone
  *     number, the confirm). It pauses there and the speakers go away; going
  *     back to an earlier step brings it back if it was on.
@@ -32,7 +33,10 @@
     // Every event a browser counts as the visitor activating the page: a
     // mouse press, a finger lifting from a tap, a key.
     var GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
-    var VOLUME = 0.35;
+    // The file is already quiet (scripts/render-music.mjs): iPhones ignore
+    // this property, so the level lives in the file and is the same on every
+    // device.
+    var VOLUME = 1;
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function read() {
@@ -50,7 +54,8 @@
 
     var state = read();
     var blocked = false;     // the booking form's step 4+
-    var waiting = null;      // the one-time "first tap" listener, while armed
+    var waiting = null;      // the "first tap" listener, while armed
+    var seekArmed = false;   // the resume-from-position seek, once per page
     var seeking = false;     // resuming: the saved position is not this page's yet
 
     function show(playing) {
@@ -104,7 +109,7 @@
         if (blocked) return;
         audio.volume = VOLUME;
         audio.loop = true;
-        if (audio.currentTime === 0) seekOnce();
+        if (!seekArmed) { seekArmed = true; seekOnce(); }
         var started = audio.play();
         if (started && started.then) {
             started.then(function () { show(true); disarm(); }, function () { show(false); arm(); });
@@ -129,10 +134,13 @@
     // while it is waiting turns it on, which is what the visitor meant).
     function arm() {
         if (waiting || !state.on || reduce || blocked) return;
+        // Every gesture tries, until one works: a finger on a phone sends
+        // pointerdown first and Safari only counts the lift (touchend, click)
+        // as the visitor's, so the listener stays until the music is
+        // actually playing — play() succeeding is what takes it away.
         waiting = function (event) {
             if (event.target.closest && event.target.closest('[data-music-toggle]')) return;
-            disarm();
-            if (state.on) play();
+            if (state.on && audio.paused && !blocked) play();
         };
         GESTURES.forEach(function (type) {
             document.addEventListener(type, waiting, true);

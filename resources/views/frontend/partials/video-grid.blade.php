@@ -2,11 +2,12 @@
     "Watch the work": the design's four portrait clips.
 
     POSTER FIRST. What is in the HTML is four lazy poster images — no <video>,
-    no video URL the browser would fetch. On a screen 860px and wider,
-    frontend_assets/js/site.js puts a muted, looping clip over each poster as
-    it scrolls into view and pauses it when it leaves. On a phone the poster
-    is all there is: a still frame, and not a byte of video downloaded. Nor
-    for anybody who asked their system for less motion.
+    no video URL the browser would fetch. frontend_assets/js/site.js puts a
+    muted, looping clip over each poster as it scrolls into view, on phones
+    too, and pauses it when it leaves; a clip downloads only once its box is
+    on screen. Anybody who asked their system for less motion keeps the
+    posters, and so does a phone that refuses autoplay (Low Power Mode) until
+    the visitor's first tap.
 
     Expects: $videos (list<array{src:string, poster:SiteImage}>)
 --}}
