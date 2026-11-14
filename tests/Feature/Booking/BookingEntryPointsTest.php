@@ -248,9 +248,14 @@ class BookingEntryPointsTest extends TestCase
     public function test_the_templates_contain_the_expected_booking_triggers(): void
     {
         $expected = [
-            'home.blade.php'            => 3,  // hero, about section, barber card
-            'partials/header.blade.php' => 3,  // home variant, inner-page variant, mobile menu
-            'barber.blade.php'          => 1,  // the profile page's own button
+            'home.blade.php'                   => 3,  // hero, each service card, closing call
+            'barbers.blade.php'                => 1,  // the empty state's "book a time"
+            'barber.blade.php'                 => 1,  // the profile page's own button
+            'partials/header.blade.php'        => 1,  // Book now in the bar
+            'partials/footer.blade.php'        => 1,  // Book now under Explore
+            'partials/book-bar.blade.php'      => 1,  // the phone's sticky bar
+            'partials/closed-banner.blade.php' => 1,  // "Book ahead" on a closed day
+            'partials/barber-card.blade.php'   => 1,  // Book with <name>
         ];
 
         $actual = [];
@@ -258,7 +263,12 @@ class BookingEntryPointsTest extends TestCase
         foreach (array_keys($expected) as $relative) {
             $contents = file_get_contents(resource_path('views/frontend/'.$relative));
 
-            $actual[$relative] = substr_count($contents, self::TRIGGER_CLASS);
+            // Counted in class attributes only, so a comment that mentions
+            // the class is not mistaken for a button that carries it.
+            $actual[$relative] = preg_match_all(
+                '/class="[^"]*\b'.preg_quote(self::TRIGGER_CLASS, '/').'\b/',
+                $contents
+            );
         }
 
         $this->assertSame(

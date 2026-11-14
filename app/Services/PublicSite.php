@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\About;
+use App\Models\Employee;
+use App\Models\Faq;
+use App\Models\Service;
+use App\Models\Slider;
+use App\Models\Testimonial;
+use App\Models\Work;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * What the public pages show, read from the CMS in one place.
+ *
+ * The redesign changed how the site looks, not where its content comes from.
+ * Every list here is the table it was before — services, works, testimonials,
+ * FAQs, the slider, the about block — so Ahmed edits the same rows in the
+ * same dashboard screens and the new pages show them.
+ *
+ * The rule for images: the CMS wins. A page shows the shop's own upload when
+ * there is one and the design's striped placeholder when there is not, never
+ * a stock photo pretending to be this shop.
+ *
+ * Sections are dropped, not faked, when their table is empty: no FAQ heading
+ * over no questions, no reviews band with no reviews in it.
+ */
+class PublicSite
+{
+    public function __construct(
+        private readonly ShopSettings $shop,
+        private readonly EmployeeAvailability $availability,
+    ) {}
+
+    /** @return Collection<int, Employee> published, in the owner's order */
+    public function barbers(): Collection
+    {
+        return Employee::publicBarbers()->orderBy('sort_order')->orderBy('name')->get();
+    }
+
+    /**
+     * Which of these barbers are not in on a date.
+     *
+     * Empty when the SHOP is shut that day: "Off today" on every card on a
+     * Sunday the door is locked would be true and useless — the banner
+     * already says the shop is closed.
+     *
+     * @param  Collection<int, Employee>  $barbers
+     * @return list<int>
+     */
+    public function offBarberIds(Collection $barbers, ?string $date = null): array
+    {
+        $date ??= Carbon::today()->toDateString();
+
+        if (! $this->shop->isOpenOn($date)) {
+            return [];
+        }
+
+        return $barbers
+            ->filter(fn (Employee $barber) => $this->availability->windowFor($barber, $date) === null)
+            ->map(fn (Employee $barber) => (int) $barber->id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The menu: single services. `is_featured` is how the dashboard has always
+     * marked a package, and the old homepage split them the same way.
+     *
+     * @return Collection<int, Service>
+     */
+    public function services(): Collection
+    {
+        return Service::where('is_featured', 0)->orderBy('id')->get();
+    }
+
+    /** @return Collection<int, Service> */
+    public function packages(): Collection
+    {
+        return Service::where('is_featured', 1)->orderBy('id')->get();
+    }
+
+    /**
+     * Gallery photos — the works table, featured first.
+     *
+     * @return Collection<int, Work>
+     */
+    public function gallery(?int $limit = null): Collection
+    {
+        $query = Work::query()
+            ->whereNotNull('image')
+            ->where('image', '!=', '')
+            ->orderByDesc('is_featured')
+            ->orderByDesc('id');
+
+        return $limit ? $query->take($limit)->get() : $query->get();
+    }
+
+    /** The homepage's hero photo: the slider's image, if it has one. */
+    public function heroImage(): ?string
+    {
+        $image = Slider::query()->orderBy('id')->value('image');
+
+        return filled($image) ? asset($image) : null;
+    }
+
+    /**
+     * "Inside the shop": the about block's two photos.
+     *
+     * @return list<string>
+     */
+    public function shopPhotos(): array
+    {
+        $about = About::query()->orderBy('id')->first();
+
+        return collect([$about?->image1, $about?->image2])
+            ->filter(fn ($path) => filled($path))
+            ->map(fn ($path) => asset($path))
+            ->values()
+            ->all();
+    }
+
+    /** @return Collection<int, Testimonial> */
+    public function reviews(int $limit = 4): Collection
+    {
+        return Testimonial::query()
+            ->whereNotNull('message')
+            ->where('message', '!=', '')
+            ->orderByDesc('id')
+            ->take($limit)
+            ->get();
+    }
+
+    /**
+     * The Google rating badge, or null when it is not configured.
+     *
+     * Both numbers or neither. A rating with no count, or a count with no
+     * rating, is half a claim; better to show nothing.
+     *
+     * @return array{rating:string, count:int, url:string}|null
+     */
+    public function rating(): ?array
+    {
+        $rating = config('site.google.rating');
+        $count = config('site.google.review_count');
+
+        if (! is_numeric($rating) || ! is_numeric($count) || (int) $count <= 0) {
+            return null;
+        }
+
+        return [
+            'rating' => number_format((float) $rating, 1),
+            'count' => (int) $count,
+            'url' => (string) config('site.google.maps_url'),
+        ];
+    }
+
+    /** @return Collection<int, Faq> */
+    public function faqs(): Collection
+    {
+        return Faq::query()
+            ->whereNotNull('question')
+            ->where('question', '!=', '')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * The "Watch the work" clips whose files are actually on disk.
+     *
+     * @return list<array{src:string, poster:string}>
+     */
+    public function videos(): array
+    {
+        $clips = [];
+
+        foreach ((array) config('site.videos', []) as $clip) {
+            $src = $clip['src'] ?? null;
+            $poster = $clip['poster'] ?? null;
+
+            if (! $src || ! $poster || ! is_file(public_path($src)) || ! is_file(public_path($poster))) {
+                continue;
+            }
+
+            $clips[] = [
+                'src' => \App\Support\Asset::url($src),
+                'poster' => \App\Support\Asset::url($poster),
+            ];
+        }
+
+        return $clips;
+    }
+
+    /**
+     * Run a read and fall back to an empty answer.
+     *
+     * The homepage is the site. A CMS table that cannot be read — a migration
+     * half-run, a column renamed — should cost one section, not the page.
+     */
+    public static function safely(callable $read, mixed $fallback): mixed
+    {
+        try {
+            return $read();
+        } catch (\Throwable $e) {
+            Log::warning('Public page section skipped', ['err' => $e->getMessage()]);
+
+            return $fallback;
+        }
+    }
+}

@@ -1,14 +1,48 @@
-<!doctype html>
-<html>
+{{--
+    The public site's one layout.
 
+    Everything it pulls in goes through App\Support\Asset::url(), which puts
+    the file's own fingerprint on the URL. This host caches static files for
+    seven days without revalidating, so an unfingerprinted stylesheet is one
+    that stays a week out of date after every deploy.
+
+    No CDN scripts. The old layout loaded Tailwind's in-browser compiler from
+    a CDN on every page — a 300 KB script that restyled the page after it had
+    already painted. The stylesheet is compiled now (npm run build:css).
+
+    Header, footer, nav and the closed banner are filled by
+    App\View\Composers\SiteChrome, which is bound to this view only.
+--}}
+<!doctype html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="{{ asset('frontend_assets/src/output.css') }}" rel="stylesheet">
-    {{-- Pages that have their own title set it; everything else keeps the
-         site-wide one, so this change is invisible to existing pages. --}}
-    <title>@yield('title', $settings->valueOf('site_title'))</title>
-    <link rel="shortcut icon" type="image/x-icon" href="{{ asset($settings->valueOf('browser_icon')) }}">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('title', $site->name())</title>
+
+    {{-- A page's own description, or the site's. Pages set it with
+         @section('description') rather than pushing a second meta tag. --}}
+    @hasSection('description')
+        <meta name="description" content="@yield('description')">
+    @elseif ($site->get('site_description'))
+        <meta name="description" content="{{ $site->get('site_description') }}">
+    @endif
+
+    <meta name="theme-color" content="#111110">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    {{-- Both faces, before the stylesheet asks for them. The URLs carry the
+         same fingerprint as the url() inside app.css (scripts/build-frontend.mjs),
+         so each is one request, not two. --}}
+    <link rel="preload" href="{{ \App\Support\Asset::url('frontend_assets/fonts/league-gothic-latin.woff2') }}"
+          as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ \App\Support\Asset::url('frontend_assets/fonts/hanken-grotesk-latin-var.woff2') }}"
+          as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ \App\Support\Asset::url('frontend_assets/css/app.css') }}">
+
+    @if ($site->url('browser_icon'))
+        <link rel="icon" href="{{ $site->url('browser_icon') }}">
+    @endif
 
     @stack('meta')
 
@@ -27,30 +61,33 @@
         </script>
     @endif
 
-
-
-    @stack('styles')
+    @stack('head')
 </head>
 
-<body>
-    <!-- Include Header -->
+{{-- Room at the bottom for the phone's sticky Book bar, on every page that
+     shows it. --}}
+<body class="bg-ink text-paper @hasSection('no_book_bar') @else pb-[72px] md:pb-0 @endif">
+
+    <a href="#main"
+       class="sr-only z-[70] bg-gold px-4 py-3 font-bold text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Skip to content
+    </a>
+
+    @include('frontend.partials.closed-banner')
     @include('frontend.partials.header')
 
-
-    <!-- Main Content -->
-    <main>
-
+    <main id="main">
         @yield('content')
-
     </main>
 
-    <!-- Include Footer -->
     @include('frontend.partials.footer')
 
+    @hasSection('no_book_bar')
+    @else
+        @include('frontend.partials.book-bar')
+    @endif
+
+    <script src="{{ \App\Support\Asset::url('frontend_assets/js/site.js') }}" defer></script>
     @stack('scripts')
-
-
-
 </body>
-
 </html>

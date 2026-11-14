@@ -54,26 +54,49 @@ class AppServiceProvider extends ServiceProvider
 
         $this->forgetShopCachesOnWrite();
 
+        /*
+         * Shared with every view — and "every view" means every partial too.
+         *
+         * A composer bound to '*' runs once per view RENDERED, so a page made
+         * of twenty partials ran these two queries twenty times. The answers
+         * cannot change inside one request, so they are worked out once and
+         * kept on the request: not in a static, because the test suite (and
+         * any queue worker) serves many requests from one process and must
+         * see what the previous one wrote.
+         */
         View::composer('*', function ($view) {
-            $settings = new Setting();
-            $shared_categories = Category::active()->get()->take(5);
-            $shared_services = Service::get()->take(5);
+            $request = request();
 
-            // The booking modal lives in the footer, so it renders on every
-            // page and needs the barber list everywhere — not only on the
-            // pages whose controller happens to pass it.
-            //
-            // Which also means this query runs on every page, so it is cached
-            // and cannot throw: see Employee::publicBarbersCached().
-            $shared_barbers = Employee::publicBarbersCached();
+            $shared = $request->attributes->get('view.shared');
 
-            $view->with([
-                'settings' => $settings,
-                'shared_categories' => $shared_categories,
-                'shared_services' => $shared_services,
-                'shared_barbers' => $shared_barbers,
-            ]);
+            if ($shared === null) {
+                $shared = [
+                    'settings' => new Setting(),
+                    'shared_categories' => Category::active()->get()->take(5),
+                    'shared_services' => Service::get()->take(5),
+                    // Cached and cannot throw: see Employee::publicBarbersCached().
+                    'shared_barbers' => Employee::publicBarbersCached(),
+                ];
+
+                $request->attributes->set('view.shared', $shared);
+            }
+
+            $view->with($shared);
         });
+
+        /*
+         * The public site.
+         *
+         * $site (the shop's settings, read once per request) on every public
+         * view: a page's own sections are rendered BEFORE the layout it
+         * extends, so a variable composed onto the layout alone is not yet
+         * defined when the page asks for it.
+         *
+         * The header, footer and closed banner need more, and only the
+         * layout uses them — composed there once, inherited by its partials.
+         */
+        View::composer('frontend.*', fn ($view) => $view->with('site', \App\Support\Site::current()));
+        View::composer('frontend.layouts.app', \App\View\Composers\SiteChrome::class);
 
         $this->bootPortal();
     }

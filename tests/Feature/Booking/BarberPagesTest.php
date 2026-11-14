@@ -65,7 +65,8 @@ class BarberPagesTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertOk()
-            ->assertSee('OUR BARBERS')
+            // The design's eyebrow; uppercased by CSS, not in the markup.
+            ->assertSee('Our barbers')
             ->assertSee('Shown Barber')
             ->assertDontSee('Hidden Barber')
             ->assertDontSee('Retired Barber');
@@ -77,7 +78,8 @@ class BarberPagesTest extends TestCase
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertDontSee('OUR BARBERS');
+            ->assertDontSee('Our barbers')
+            ->assertDontSee('id="barbers"', false);
     }
 
     // ---------- page contents ----------

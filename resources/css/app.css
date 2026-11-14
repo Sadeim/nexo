@@ -172,6 +172,16 @@
 }
 
 @layer utilities {
+    /*
+     * The design's placeholder: where a photo will go and none has been
+     * uploaded. Deliberately quiet, so a page still under construction looks
+     * unfinished rather than broken.
+     */
+    .bg-stripes {
+        background-color: theme('colors.surface.DEFAULT');
+        background-image: repeating-linear-gradient(135deg, #1A1917 0 12px, #201E1B 12px 24px);
+    }
+
     .text-pretty {
         text-wrap: pretty;
     }

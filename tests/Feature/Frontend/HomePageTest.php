@@ -1,0 +1,225 @@
+<?php
+
+namespace Tests\Feature\Frontend;
+
+use App\Models\Employee;
+use App\Models\EmployeeDayOverride;
+use App\Models\Faq;
+use App\Models\Service;
+use App\Models\Setting;
+use App\Models\ShopClosure;
+use App\Models\Testimonial;
+use App\Models\Work;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsShopHours;
+use Tests\TestCase;
+
+/**
+ * The redesigned homepage, on the shop's own data.
+ *
+ * Two promises are tested here. The page renders on an empty database —
+ * a section with nothing in it is dropped, never drawn empty — and every
+ * section that has data shows THAT data, out of the same tables the
+ * dashboard edits.
+ */
+class HomePageTest extends TestCase
+{
+    use RefreshDatabase;
+    use SeedsShopHours;
+
+    /** A Wednesday morning: the shop is open. */
+    private const WEDNESDAY = '2026-11-18 08:00:00';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(self::WEDNESDAY);
+        $this->seedShopHours([
+            0 => ['10:00', '16:00'],
+            1 => ['09:00', '19:00'], 2 => ['09:00', '19:00'], 3 => ['09:00', '19:00'],
+            4 => ['09:00', '19:00'], 5 => ['09:00', '19:00'],
+            6 => ['09:00', '19:30'],
+        ]);
+    }
+
+    // ---------- an empty shop ----------
+
+    public function test_it_renders_with_nothing_in_the_cms(): void
+    {
+        $body = $this->get('/')->assertOk()->getContent();
+
+        // The hero and the closing call always render: they are the shop,
+        // not content about it.
+        $this->assertStringContainsString('Timeless cuts.', $body);
+        $this->assertStringContainsString('Look sharp.', $body);
+
+        // Everything that depends on a table is absent, heading and all.
+        foreach (['id="services"', 'id="barbers"', 'id="gallery"', 'id="videos"', 'Good to', 'The word is'] as $section) {
+            $this->assertStringNotContainsString($section, $body, "An empty $section section was drawn.");
+        }
+
+        // The design's stripe stands in for the missing hero photo.
+        $this->assertStringContainsString('bg-stripes', $body);
+    }
+
+    // ---------- the menu ----------
+
+    public function test_the_price_list_shows_prices_and_durations(): void
+    {
+        Service::create(['name' => 'Skin Fade', 'price' => 40, 'duration_minutes' => 40]);
+        Service::create(['name' => 'Beard Trim', 'price' => 22.5, 'duration_minutes' => 20]);
+        Service::create(['name' => 'Haircut & Beard', 'price' => 55, 'is_featured' => 1]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Skin Fade')
+            ->assertSee('$40')
+            ->assertSee('40 min')
+            ->assertSee('$22.50')
+            // Packages are the is_featured rows, in their own box.
+            ->assertSee('Packages')
+            ->assertSee('Haircut &amp; Beard', false)
+            ->assertSee('$55');
+    }
+
+    /**
+     * The old homepage printed `description` followed by a dollar sign —
+     * that is where prices lived before the price column. A row nobody has
+     * re-priced must still show its number, not a blank.
+     */
+    public function test_a_price_still_kept_in_the_description_is_shown(): void
+    {
+        Service::create(['name' => 'Line Up', 'description' => '15', 'price' => null]);
+
+        $this->get('/')->assertOk()->assertSee('$15');
+    }
+
+    public function test_service_cards_link_to_the_booking_page_with_the_service(): void
+    {
+        $fade = Service::create(['name' => 'Skin Fade', 'price' => 40]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee(route('book', ['service' => $fade->id]), false);
+    }
+
+    // ---------- barbers ----------
+
+    public function test_barber_cards_book_with_that_barber(): void
+    {
+        $omar = Employee::factory()->published()->create(['name' => 'Omar Haddad']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Book with Omar')
+            ->assertSee(route('book', ['barber' => $omar->slug]), false)
+            ->assertSee(route('barbers.show', $omar->slug), false);
+    }
+
+    public function test_a_barber_who_is_off_today_says_so(): void
+    {
+        $omar = Employee::factory()->published()->create(['name' => 'Omar Haddad']);
+        Employee::factory()->published()->create(['name' => 'Sami Nasser']);
+
+        EmployeeDayOverride::create([
+            'employee_id' => $omar->id,
+            'date' => '2026-11-18',
+            'status' => EmployeeDayOverride::STATUS_OFF,
+        ]);
+
+        $body = $this->get('/')->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($body, 'Off today'), 'Exactly one barber is off.');
+        $this->assertMatchesRegularExpression(
+            '/data-barber-card="'.preg_quote($omar->slug, '/').'".*?Off today/s',
+            $body
+        );
+    }
+
+    /** A closed shop is not six barbers who all happen to be off. */
+    public function test_nobody_is_off_today_when_the_shop_is_shut(): void
+    {
+        Employee::factory()->published()->count(2)->create();
+        ShopClosure::create(['date' => '2026-11-18', 'note' => 'Thanksgiving']);
+
+        $this->get('/')->assertOk()->assertDontSee('Off today');
+    }
+
+    // ---------- the rest of the CMS ----------
+
+    public function test_gallery_reviews_and_faqs_come_from_their_tables(): void
+    {
+        Work::create(['title' => 'Mid fade', 'slug' => 'mid-fade', 'image' => 'uploads/works/a.jpg', 'is_featured' => 1]);
+        Testimonial::create(['name' => 'Marcus R.', 'message' => 'Best fade in years.', 'rating' => 5]);
+        Faq::create(['question' => 'Do you take walk-ins?', 'answer' => 'When a chair is free.']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('uploads/works/a.jpg', false)
+            ->assertSee('Best fade in years.')
+            ->assertSee('Marcus R.')
+            ->assertSee('Do you take walk-ins?')
+            ->assertSee('When a chair is free.');
+    }
+
+    public function test_the_google_badge_shows_only_when_configured(): void
+    {
+        Testimonial::create(['name' => 'A', 'message' => 'Great.', 'rating' => 5]);
+
+        config(['site.google.rating' => null, 'site.google.review_count' => null]);
+        $this->get('/')->assertOk()->assertDontSee('data-google-rating', false);
+
+        config([
+            'site.google.rating' => '5.0',
+            'site.google.review_count' => '243',
+            'site.google.maps_url' => 'https://maps.example/nexo',
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-google-rating', false)
+            ->assertSee('5.0')
+            ->assertSee('243 Google reviews')
+            ->assertSee('https://maps.example/nexo', false);
+    }
+
+    public function test_half_a_rating_is_no_rating(): void
+    {
+        config(['site.google.rating' => '5.0', 'site.google.review_count' => null]);
+
+        $this->get('/')->assertOk()->assertDontSee('Google reviews');
+    }
+
+    public function test_the_video_section_waits_for_its_files(): void
+    {
+        // None of the configured clips exist in a fresh checkout.
+        config(['site.videos' => [['src' => 'frontend_assets/media/nope.mp4', 'poster' => 'frontend_assets/media/nope.jpg']]]);
+
+        $this->get('/')->assertOk()->assertDontSee('Watch the');
+    }
+
+    // ---------- booking entry points ----------
+
+    /** No control on the page opens anything; they all go to /book. */
+    public function test_every_book_control_is_a_link_to_the_booking_page(): void
+    {
+        Service::create(['name' => 'Skin Fade', 'price' => 40]);
+        Employee::factory()->published()->create(['name' => 'Omar Haddad']);
+
+        $body = $this->get('/')->assertOk()->getContent();
+
+        preg_match_all('/<(a|button)\b[^>]*class="[^"]*\bbook-now-btn\b[^"]*"[^>]*>/', $body, $controls);
+
+        $this->assertNotEmpty($controls[0]);
+
+        foreach ($controls[0] as $i => $tag) {
+            $this->assertSame('a', $controls[1][$i], 'A booking control is a <button>, not a link: '.$tag);
+            $this->assertMatchesRegularExpression(
+                '#href="'.preg_quote(route('book'), '#').'(\?[^"]*)?"#',
+                $tag,
+                'A booking control does not link to /book: '.$tag
+            );
+        }
+    }
+}

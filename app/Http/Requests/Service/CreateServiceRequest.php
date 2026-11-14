@@ -29,6 +29,8 @@ class CreateServiceRequest extends BaseRequest
             'description'   => 'nullable|string',
             // POS price. Nullable => not sellable until a real price is set.
             'price'         => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            // Shown on the website's price list. Does not change booking.
+            'duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
             'image'         => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif'],
             'is_featured'   => ['nullable', 'in:0,1'],
         ];

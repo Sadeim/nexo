@@ -1,18 +1,23 @@
 {{--
     A barber's photo, or a stand-in when there isn't one.
 
-    Shared by the homepage card and the barber page so the fallback can never
-    differ between them — a barber with no photo should look deliberate in
-    both places, not broken in one.
+    Shared by every card and the barber page so the fallback can never
+    differ between them — a barber with no photo should look deliberate
+    everywhere, not broken in one place.
+
+    The stand-in is the design's own placeholder: the diagonal stripe, with
+    the barber's initials over it in the headline face.
 
     Expects:
       $barber   Employee
-      $classes  extra classes for the wrapper (aspect ratio, rounding)
+      $classes  extra classes for the wrapper (aspect ratio, filters)
       $initials font size class for the fallback text
+      $eager    true for the one photo that is the page's largest image
 --}}
 @php
     $classes  = $classes  ?? 'aspect-[4/5]';
-    $initials = $initials ?? 'text-6xl';
+    $initials = $initials ?? 'text-[96px]';
+    $eager    = $eager    ?? false;
 
     $letters = collect(preg_split('/\s+/', trim($barber->name)))
         ->filter()
@@ -24,14 +29,13 @@
 @if ($barber->photo_path)
     <img src="{{ asset($barber->photo_path) }}"
          alt="{{ $barber->name }}"
-         loading="lazy"
-         class="w-full h-full object-cover {{ $classes }}">
+         width="640" height="800"
+         @if ($eager) fetchpriority="high" @else loading="lazy" decoding="async" @endif
+         class="h-full w-full object-cover {{ $classes }}">
 @else
-    {{-- No photo: evergreen block with ivory initials, in the display face
-         used for every other heading on the site. --}}
-    <div class="w-full h-full bg-evergreen flex items-center justify-center {{ $classes }}"
+    <div class="flex h-full w-full items-center justify-center bg-stripes {{ $classes }}"
          role="img" aria-label="{{ $barber->name }}">
-        <span class="font-league-gothic text-ivory {{ $initials }} tracking-widest select-none">
+        <span class="select-none font-display tracking-[.08em] text-paper-dim {{ $initials }}">
             {{ $letters ?: 'N' }}
         </span>
     </div>

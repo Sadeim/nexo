@@ -31,6 +31,7 @@ use App\Models\Slider;
 use App\Models\UserMessages;
 use App\Models\Work;
 use App\Services\BookingSlotService;
+use App\Services\PublicSite;
 use App\Services\CustomerService;
 use App\Support\Phone;
 
@@ -46,34 +47,41 @@ use App\Jobs\SendBookingReminderJob;
 
 class HomeController extends Controller
 {
+    /**
+     * The homepage.
+     *
+     * Every list comes out of App\Services\PublicSite, the same reader the
+     * other public pages use, so a service added in the dashboard appears on
+     * the homepage, the services page and the booking page at once.
+     */
     public function home(Request $request)
     {
-        // Barbers published for the website, in the owner's chosen order.
-        $data['barbers'] = Employee::publicBarbers()
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $site = app(PublicSite::class);
 
-        // ?barber=slug arrives from a "Book with X" button. Resolved to an id
-        // here so the form only ever deals in ids and a slug can never reach
-        // the validator or the database.
-        $data['preselectedBarber'] = $request->filled('barber')
-            ? $data['barbers']->firstWhere('slug', $request->query('barber'))
-            : null;
+        $barbers = PublicSite::safely(fn () => $site->barbers(), collect());
+        $services = PublicSite::safely(fn () => $site->services(), collect());
 
-        $data['slider'] = Slider::first();
-        $data['about'] = About::first();
-        $data['works'] = Work::where('is_featured', 1)->get();
-        $data['services'] = Service::where('is_featured', 0)->get();
-        $data['services_packages'] = Service::where('is_featured', 1)->get();
+        return view('frontend.home', [
+            'barbers' => $barbers,
+            // "Off today", from the barbers' own hours. Empty on a day the
+            // whole shop is shut — the banner says that once.
+            'offToday' => PublicSite::safely(fn () => $site->offBarberIds($barbers), []),
+            'services' => $services,
+            'packages' => PublicSite::safely(fn () => $site->packages(), collect()),
+            'gallery' => PublicSite::safely(fn () => $site->gallery(8), collect()),
+            'heroImage' => PublicSite::safely(fn () => $site->heroImage(), null),
+            'shopPhotos' => PublicSite::safely(fn () => $site->shopPhotos(), []),
+            'reviews' => PublicSite::safely(fn () => $site->reviews(4), collect()),
+            'rating' => $site->rating(),
+            'faqs' => PublicSite::safely(fn () => $site->faqs(), collect()),
+            'videos' => $site->videos(),
 
-
-        $data['sections'] = Section::whereIn('key', [
-            'services_section',
-            'contact_page',
-        ])->get()->keyBy('key');
-
-        return view('frontend.home', $data);
+            // ?barber=slug, for the booking modal while it still exists —
+            // resolved to an id here so a slug never reaches the form.
+            'preselectedBarber' => $request->filled('barber')
+                ? $barbers->firstWhere('slug', $request->query('barber'))
+                : null,
+        ]);
     }
 
     public function services()

@@ -91,6 +91,16 @@
                         <div class="text-muted fs-8 mt-1">Used by the POS. Leave empty to make the service non-sellable there.</div>
                     </div>
                     <div class="mb-5">
+                        <label class="form-label">Duration (minutes)</label>
+                        <input type="number" name="duration_minutes" step="5" min="5" max="480" class="form-control"
+                               placeholder="20"
+                               value="{{ isset($service) ? $service->duration_minutes : 20 }}">
+                        <div class="text-muted fs-8 mt-1">
+                            Shown on the website's price list ("30 min"). It does not change how long a booking
+                            holds a chair — that is the appointment length in Booking &amp; Hours.
+                        </div>
+                    </div>
+                    <div class="mb-5">
                         <label class="form-label">Description</label>
                         <textarea name="description" class="form-control" rows="4" placeholder="Service description">{{ isset($service) ? $service->description : '' }}</textarea>
                     </div>

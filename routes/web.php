@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Frontend\BarberController;
 use App\Http\Controllers\Frontend\BlogController;
+use App\Http\Controllers\Frontend\BookingPageController;
 use App\Http\Controllers\Frontend\HomeController;
 use App\Http\Controllers\Frontend\MessageController;
 use App\Http\Controllers\Webhooks\NexoPosWebhookController;
@@ -34,7 +35,16 @@ Route::get('/', [HomeController::class, 'home'])->name('home');
 Route::get('/service', [HomeController::class, 'services'])->name('services');
 Route::get('/gallery', [HomeController::class, 'gallery'])->name('gallery');
 
+Route::get('/barbers', [BarberController::class, 'index'])->name('barbers.index');
 Route::get('/barbers/{slug}', [BarberController::class, 'show'])->name('barbers.show');
+
+/*
+ * The booking page. Every "Book" control on the site links here — with
+ * ?barber=slug or ?service=id where it knows which — instead of opening a
+ * modal. The endpoints it posts to are the same three the modal used, below,
+ * unchanged.
+ */
+Route::get('/book', [BookingPageController::class, 'show'])->name('book');
 
 Route::get('contact_us', [HomeController::class, 'contactUs'])->name('contact');
 Route::post('contact_us/store', [HomeController::class, 'contactStore'])->name('contact.submit');

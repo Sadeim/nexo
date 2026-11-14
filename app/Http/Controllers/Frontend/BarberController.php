@@ -5,12 +5,30 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Services\BookingSlotService;
+use App\Services\PublicSite;
 
 /**
  * Public barber profiles.
  */
 class BarberController extends Controller
 {
+    /**
+     * Every published barber, as cards.
+     *
+     * "Off today" is read from their own hours, the same answer the booking
+     * page and the barber's portal give, so the three can never disagree.
+     */
+    public function index()
+    {
+        $site = app(PublicSite::class);
+        $barbers = PublicSite::safely(fn () => $site->barbers(), collect());
+
+        return view('frontend.barbers', [
+            'barbers' => $barbers,
+            'offToday' => PublicSite::safely(fn () => $site->offBarberIds($barbers), []),
+        ]);
+    }
+
     /**
      * One barber's page.
      *
