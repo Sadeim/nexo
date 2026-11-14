@@ -2,7 +2,9 @@
     The background music: one <audio> for the page, and its script.
 
     preload="none" and no autoplay attribute: the file (about 380 KB) is not
-    downloaded until somebody taps a speaker, and nothing plays until then.
+    downloaded until it starts — on the visitor's first tap anywhere, which is
+    the earliest a browser allows sound (music.js) — or never, for a visitor
+    who has turned it off.
     The track is the Claude Design project's own synth, rendered to a loop
     (scripts/render-music.mjs).
 

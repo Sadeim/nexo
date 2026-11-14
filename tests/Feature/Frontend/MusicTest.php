@@ -16,10 +16,11 @@ use Tests\TestCase;
  * The design's background music.
  *
  * What the server can promise, it is tested on here: a switch in the header
- * and in the phone's book bar; one <audio> that downloads nothing and plays
- * nothing by itself (preload="none", no autoplay); and none of it on the
- * portal, the dashboard or the booking confirmation. The rest — on across
- * pages, the saved position, quiet from step 4 — is music.js.
+ * and in the phone's book bar; one <audio> that downloads nothing until it
+ * starts (preload="none", no autoplay attribute — the start is music.js's,
+ * on the visitor's first tap); and none of it on the portal, the dashboard
+ * or the booking confirmation. The rest — starting, on across pages, the
+ * saved position, quiet from step 4 — is music.js.
  */
 class MusicTest extends TestCase
 {

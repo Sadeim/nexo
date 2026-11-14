@@ -43,5 +43,6 @@ lame --quiet -m m -b 96 --cbr -q 2 --tt "Nexo shop loop" --ta "Nexo Barbershop" 
 php artisan media:build
 ```
 
-96 kbps mono, about 380 KB. It is played by `frontend_assets/js/music.js`,
-off until somebody taps the speaker.
+96 kbps mono, about 380 KB. It is played by `frontend_assets/js/music.js`:
+it starts on the visitor's first tap anywhere (browsers allow no sooner), and
+the speaker turns it off for good on that browser.

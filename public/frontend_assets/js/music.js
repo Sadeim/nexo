@@ -1,18 +1,19 @@
 /*
- * The background music: off until tapped, then on across the site.
+ * The background music: on by itself, until the visitor turns it off.
  *
  * THE RULES
- *   - Off by default. Nothing plays, and nothing downloads (the <audio> is
- *     preload="none"), until somebody taps a speaker.
- *   - On is remembered, and so is off, in localStorage — with the position,
- *     so the next page carries on where this one was rather than starting
- *     the loop again.
- *   - A browser will not start sound on a page by itself. When the next page
- *     loads with the music on, it tries; if the browser says no, the music
- *     starts on the visitor's first tap or key press on that page.
- *   - Somebody who asked their system for reduced motion never gets that
- *     automatic resume: on a new page the speaker shows off, and only their
- *     own tap on it plays.
+ *   - On by default (the shop's call, 14 Nov 2026 — the design started it
+ *     the same way). A browser will not play sound before the visitor has
+ *     touched the page, so it tries on load and, when the browser says no,
+ *     starts on the visitor's first tap, click or key press anywhere. Nothing
+ *     downloads before that (the <audio> is preload="none").
+ *   - The speaker turns it off, and off is remembered (localStorage) — that
+ *     visitor never hears it start by itself again until they turn it on.
+ *   - On is remembered with the position, so the next page carries on where
+ *     this one was rather than starting the loop again.
+ *   - Somebody who asked their system for reduced motion never gets it
+ *     started for them: the speaker shows off, and only their own tap on it
+ *     plays.
  *   - Quiet: volume 0.35, looped.
  *   - Never on the booking form's details step and after (step 4+: the phone
  *     number, the confirm). It pauses there and the speakers go away; going
@@ -28,15 +29,18 @@
     if (!audio || !toggles.length) return;
 
     var KEY = 'nexo.music';
+    // Every event a browser counts as the visitor activating the page: a
+    // mouse press, a finger lifting from a tap, a key.
+    var GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
     var VOLUME = 0.35;
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function read() {
         try {
             var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-            return saved && typeof saved === 'object' ? saved : { on: false, t: 0 };
+            return saved && typeof saved === 'object' ? saved : { on: true, t: 0 };
         } catch (e) {
-            return { on: false, t: 0 };
+            return { on: true, t: 0 };
         }
     }
 
@@ -121,7 +125,8 @@
     }
 
     // The browser refused to start by itself: start on the first gesture
-    // anywhere — except on a speaker, which handles its own tap.
+    // anywhere — except on a speaker, which handles its own tap (a tap there
+    // while it is waiting turns it on, which is what the visitor meant).
     function arm() {
         if (waiting || !state.on || reduce || blocked) return;
         waiting = function (event) {
@@ -129,14 +134,14 @@
             disarm();
             if (state.on) play();
         };
-        ['pointerdown', 'keydown', 'touchend'].forEach(function (type) {
+        GESTURES.forEach(function (type) {
             document.addEventListener(type, waiting, true);
         });
     }
 
     function disarm() {
         if (!waiting) return;
-        ['pointerdown', 'keydown', 'touchend'].forEach(function (type) {
+        GESTURES.forEach(function (type) {
             document.removeEventListener(type, waiting, true);
         });
         waiting = null;

@@ -83,7 +83,8 @@ return [
             ['video' => 'video/v4', 'poster' => 'posters/v4'],
         ],
 
-        // The background music (off until somebody turns it on).
+        // The background music: starts on the visitor's first tap, off when
+        // they turn it off (frontend_assets/js/music.js).
         'music' => 'audio/shop-loop',
     ],
 

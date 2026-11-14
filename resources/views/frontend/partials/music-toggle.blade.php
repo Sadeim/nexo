@@ -1,12 +1,12 @@
 {{--
     The background music's on/off switch: a small gold speaker.
 
-    OFF until somebody taps it — browsers will not play sound that nobody
-    asked for, and the shop should not either. The button does nothing
-    without JavaScript, so without it the button is not shown (the
-    <noscript> rule in partials/music). frontend_assets/js/music.js owns the
-    state: aria-pressed, the label ("Play music" / "Pause music") and which
-    icon shows.
+    The music starts by itself on the visitor's first tap anywhere (a browser
+    will not play sound before that); this is how they turn it off, and off
+    is remembered. The button does nothing without JavaScript, so without it
+    the button is not shown (the <noscript> rule in partials/music).
+    frontend_assets/js/music.js owns the state: aria-pressed, the label
+    ("Play music" / "Pause music") and which icon shows.
 
     Every copy on a page (header, the phone's book bar) is the same switch.
 
