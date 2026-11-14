@@ -128,19 +128,28 @@ class PublicSite
             ->all();
     }
 
-    /** @return Collection<int, Testimonial> */
-    public function reviews(int $limit = 4): Collection
+    /**
+     * The review cards — the testimonials table, in the order they were
+     * entered, which is the order Ahmed reads them in the dashboard.
+     *
+     * @return Collection<int, Testimonial>
+     */
+    public function reviews(int $limit = 6): Collection
     {
         return Testimonial::query()
             ->whereNotNull('message')
             ->where('message', '!=', '')
-            ->orderByDesc('id')
+            ->orderBy('id')
             ->take($limit)
             ->get();
     }
 
     /**
-     * The Google rating badge, or null when it is not configured.
+     * The Google rating badge, or null when it is not set.
+     *
+     * From the dashboard's Settings (google_rating, google_review_count) —
+     * numbers Ahmed copies from Google and updates himself; there is no
+     * integration.
      *
      * Both numbers or neither. A rating with no count, or a count with no
      * rating, is half a claim; better to show nothing.
@@ -149,10 +158,12 @@ class PublicSite
      */
     public function rating(): ?array
     {
-        $rating = config('site.google.rating');
-        $count = config('site.google.review_count');
+        $site = \App\Support\Site::current();
+        $rating = $site->get('google_rating');
+        $count = $site->get('google_review_count');
 
-        if (! is_numeric($rating) || ! is_numeric($count) || (int) $count <= 0) {
+        if (! is_numeric($rating) || ! is_numeric($count) || (int) $count <= 0
+            || (float) $rating < 1 || (float) $rating > 5) {
             return null;
         }
 

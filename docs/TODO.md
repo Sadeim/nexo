@@ -26,12 +26,14 @@ Agreed 14 Nov 2026.
 
 Google Business Profile is the source of truth for opening hours and for the
 review count. Today both are copied by hand: the hours into `opening_hours`
-(see the 2026_11_14 migration), the rating into `GOOGLE_RATING` /
-`GOOGLE_REVIEW_COUNT` in `.env`.
+(see the 2026_11_14 migration, editable in Booking & Hours), the rating and
+count into the `google_rating` / `google_review_count` settings (dashboard →
+Settings), and five reviews into `testimonials`.
 
-A daily Places API job would read both and write them — hours through
-`ShopSettings::saveWeek()` so the cache is dropped, the rating into a
-setting rather than `.env` so it needs no deploy.
+On 14 Nov 2026 the decision was **no Google integration** for now. If that
+changes, a daily Places API job would write the same rows — hours through
+`ShopSettings::saveWeek()` so the cache is dropped, the numbers into the two
+settings — and nothing on the page would need to change.
 
 - Place ID: `ChIJiaQjffO7D4gRegZBolwe58o`
 - Needs a Places API key with a quota cap, kept in `.env`.

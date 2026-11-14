@@ -11,21 +11,16 @@
 return [
 
     /*
-     * The Google Business Profile rating, shown as a badge on the homepage
-     * and linked to the listing.
+     * Where the Google rating badge links: the shop's listing, reviews and
+     * all.
      *
-     * Copied by hand for now — 5.0 from 243 reviews on 13 Nov 2026. A daily
-     * Places sync is meant to replace both numbers (docs/TODO.md), at which
-     * point they stop living in .env.
-     *
-     * The badge hides itself when either is missing, so a blank .env shows
-     * no rating rather than a wrong one.
+     * The rating and the review count themselves are NOT here. They are
+     * settings (`google_rating`, `google_review_count`) on the dashboard's
+     * Settings page, beside the phone and the address, because Ahmed updates
+     * them when Google's numbers move and must not need a deploy to do it.
      */
     'google' => [
-        'rating' => env('GOOGLE_RATING'),
-        'review_count' => env('GOOGLE_REVIEW_COUNT'),
         'place_id' => env('GOOGLE_PLACE_ID', 'ChIJiaQjffO7D4gRegZBolwe58o'),
-        // Where the badge links: the listing itself, reviews and all.
         'maps_url' => env(
             'GOOGLE_MAPS_URL',
             'https://www.google.com/maps/place/?q=place_id:ChIJiaQjffO7D4gRegZBolwe58o'

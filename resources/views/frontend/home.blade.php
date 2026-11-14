@@ -199,36 +199,38 @@
         </section>
     @endif
 
-    {{-- ---------- reviews ---------- --}}
+    {{-- ---------- reviews ----------
+         Google's rating, linked to Google's page, above the reviews it
+         summarises. The rating and the count are dashboard settings, the
+         cards are the testimonials table — Ahmed edits both; nothing here
+         talks to Google. --}}
     @if ($reviews->isNotEmpty() || $rating)
         <section class="band bg-ink-deep" aria-labelledby="reviews-title">
             <div class="wrap">
-                <div class="mb-12 flex flex-wrap items-end justify-between gap-8">
-                    <h2 id="reviews-title" class="headline">The word is <span class="accent">out.</span></h2>
+                <h2 id="reviews-title" class="headline mb-8">The word is <span class="accent">out.</span></h2>
 
-                    @if ($rating)
-                        {{-- Google's numbers, linked to Google's page, so nobody
-                             has to take the shop's word for its own rating. --}}
-                        <a href="{{ $rating['url'] }}" target="_blank" rel="noopener"
-                           class="flex items-center gap-4 rounded border border-line px-6 py-4 text-paper no-underline hover:border-gold hover:text-paper"
-                           data-google-rating>
-                            <span class="font-display text-[64px] leading-none">{{ $rating['rating'] }}</span>
-                            <span class="flex flex-col gap-1">
-                                <span class="stars text-[18px]" aria-hidden="true">★★★★★</span>
-                                <span class="text-label text-paper-muted">
-                                    {{ number_format($rating['count']) }} Google reviews
-                                </span>
-                            </span>
-                        </a>
-                    @endif
-                </div>
+                @if ($rating)
+                    {{-- Read as one phrase — "5.0 · 243 Google reviews" — and
+                         drawn as the design draws it: the big numeral, then the
+                         stars and the count, so the 5.0 is not printed twice. --}}
+                    <a href="{{ $rating['url'] }}" target="_blank" rel="noopener"
+                       aria-label="{{ $rating['rating'] }} · {{ number_format($rating['count']) }} Google reviews"
+                       class="mb-12 inline-flex items-center gap-4 rounded border border-line px-6 py-4 text-paper no-underline hover:border-gold hover:text-paper"
+                       data-google-rating>
+                        <span class="font-display text-[64px] leading-none" aria-hidden="true">{{ $rating['rating'] }}</span>
+                        <span class="flex flex-col gap-1" aria-hidden="true">
+                            <span class="stars text-[18px]">★★★★★</span>
+                            <span class="text-label text-paper-muted">{{ number_format($rating['count']) }} Google reviews</span>
+                        </span>
+                    </a>
+                @endif
 
                 @if ($reviews->isNotEmpty())
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-reviews>
                         @foreach ($reviews as $review)
                             <figure class="m-0 flex flex-col gap-4 rounded bg-surface p-8">
                                 @php $stars = max(1, min(5, (int) ($review->rating ?: 5))); @endphp
-                                <span class="stars text-[16px]" aria-label="{{ $stars }} out of 5 stars">{{ str_repeat('★', $stars) }}</span>
+                                <span class="stars text-[16px]" role="img" aria-label="{{ $stars }} out of 5 stars">{{ str_repeat('★', $stars) }}</span>
                                 <blockquote class="m-0 text-body-l text-pretty">“{{ $review->message }}”</blockquote>
                                 <figcaption class="mt-auto text-label font-bold uppercase tracking-tag text-paper-muted">
                                     {{ $review->name }}

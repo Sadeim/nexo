@@ -47,6 +47,11 @@ class HomePageTest extends TestCase
 
     public function test_it_renders_with_nothing_in_the_cms(): void
     {
+        // The 14 Nov migration adds five reviews and the Google numbers to
+        // every database, this one included. "Nothing" means emptied.
+        Testimonial::query()->delete();
+        Setting::whereIn('key', ['google_rating', 'google_review_count'])->delete();
+
         $body = $this->get('/')->assertOk()->getContent();
 
         // The hero and the closing call always render: they are the shop,
@@ -163,32 +168,65 @@ class HomePageTest extends TestCase
             ->assertSee('When a chair is free.');
     }
 
-    public function test_the_google_badge_shows_only_when_configured(): void
+    public function test_the_google_badge_reads_the_dashboard_settings(): void
     {
-        Testimonial::create(['name' => 'A', 'message' => 'Great.', 'rating' => 5]);
+        config(['site.google.maps_url' => 'https://maps.example/nexo']);
 
-        config(['site.google.rating' => null, 'site.google.review_count' => null]);
-        $this->get('/')->assertOk()->assertDontSee('data-google-rating', false);
-
-        config([
-            'site.google.rating' => '5.0',
-            'site.google.review_count' => '243',
-            'site.google.maps_url' => 'https://maps.example/nexo',
-        ]);
-
+        // Seeded by the 14 Nov migration: 5.0 from 243.
         $this->get('/')
             ->assertOk()
             ->assertSee('data-google-rating', false)
-            ->assertSee('5.0')
-            ->assertSee('243 Google reviews')
+            ->assertSee('aria-label="5.0 · 243 Google reviews"', false)
             ->assertSee('https://maps.example/nexo', false);
+
+        // Ahmed updates the count; the page follows, with no deploy.
+        Setting::where('key', 'google_review_count')->update(['value' => '251']);
+
+        $this->get('/')->assertOk()->assertSee('aria-label="5.0 · 251 Google reviews"', false);
     }
 
-    public function test_half_a_rating_is_no_rating(): void
+    public function test_with_either_number_cleared_there_is_no_badge(): void
     {
-        config(['site.google.rating' => '5.0', 'site.google.review_count' => null]);
+        Setting::where('key', 'google_review_count')->delete();
 
-        $this->get('/')->assertOk()->assertDontSee('Google reviews');
+        $this->get('/')->assertOk()->assertDontSee('data-google-rating', false);
+    }
+
+    public function test_a_rating_outside_one_to_five_is_no_rating(): void
+    {
+        Setting::where('key', 'google_rating')->update(['value' => '7']);
+
+        $this->get('/')->assertOk()->assertDontSee('data-google-rating', false);
+    }
+
+    /** The badge sits above the cards, and the cards are the testimonials. */
+    public function test_the_badge_comes_before_the_review_cards(): void
+    {
+        $body = $this->get('/')->assertOk()->getContent();
+
+        $badgeAt = strpos($body, 'data-google-rating');
+        $cardsAt = strpos($body, 'data-reviews');
+
+        $this->assertNotFalse($badgeAt);
+        $this->assertNotFalse($cardsAt);
+        $this->assertLessThan($cardsAt, $badgeAt, 'The rating badge is not above the reviews.');
+    }
+
+    public function test_the_five_reviews_show_in_the_order_given(): void
+    {
+        $body = $this->get('/')->assertOk()->getContent();
+
+        $first = strpos($body, 'Ahmed hooked me up with a clean taper fade');
+        $last = strpos($body, 'attentive to my son&#039;s requests');
+
+        $this->assertNotFalse($first);
+        $this->assertNotFalse($last);
+        $this->assertLessThan($last, $first);
+        $this->assertSame(
+            5,
+            preg_match_all('#<figcaption[^>]*>\s*Google review\s*</figcaption>#', $body),
+            'Expected five review cards, each signed "Google review".'
+        );
     }
 
     public function test_the_video_section_waits_for_its_files(): void

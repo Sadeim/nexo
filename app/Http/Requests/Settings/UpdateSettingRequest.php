@@ -50,6 +50,10 @@ class UpdateSettingRequest extends BaseRequest
             'top_header_description' => ['nullable', 'max:255'],
             'hours_part1' => ['nullable', 'max:255'],
             'hours_part2' => ['nullable', 'max:255'],
+            // The Google badge on the homepage. Copied from Google by hand;
+            // nothing fetches them.
+            'google_rating'       => ['nullable', 'numeric', 'between:1,5'],
+            'google_review_count' => ['nullable', 'integer', 'min:0', 'max:10000000'],
 
 
         ];

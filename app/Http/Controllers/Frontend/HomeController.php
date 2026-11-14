@@ -71,7 +71,7 @@ class HomeController extends Controller
             'gallery' => PublicSite::safely(fn () => $site->gallery(8), collect()),
             'heroImage' => PublicSite::safely(fn () => $site->heroImage(), null),
             'shopPhotos' => PublicSite::safely(fn () => $site->shopPhotos(), []),
-            'reviews' => PublicSite::safely(fn () => $site->reviews(4), collect()),
+            'reviews' => PublicSite::safely(fn () => $site->reviews(), collect()),
             'rating' => $site->rating(),
             'faqs' => PublicSite::safely(fn () => $site->faqs(), collect()),
             'videos' => $site->videos(),

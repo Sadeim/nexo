@@ -347,6 +347,34 @@
                                                     <div class="fv-plugins-message-container invalid-feedback"></div>
                                                 </div>
                                             </div>
+                                            {{-- The badge on the homepage: "5.0 · 243 Google reviews",
+                                                 linked to the Google listing. Copied from Google by hand
+                                                 when the numbers move — nothing fetches them. Leave
+                                                 either empty and the badge is hidden. --}}
+                                            <div class="row mb-8">
+                                                <div class="col-xl-3">
+                                                    <div class="fs-6 fw-semibold mt-2 mb-3">Google rating</div>
+                                                </div>
+                                                <div class="col-xl-9 fv-row fv-plugins-icon-container">
+                                                    <input type="number" class="form-control" name="google_rating"
+                                                        step="0.1" min="1" max="5" placeholder="5.0"
+                                                        value="{{ $settings->valueOf('google_rating') }}">
+                                                    <div class="text-muted fs-8 mt-1">The stars on Google, 1.0 – 5.0. Shown on the homepage with the count below.</div>
+                                                    <div class="fv-plugins-message-container invalid-feedback"></div>
+                                                </div>
+                                            </div>
+                                            <div class="row mb-8">
+                                                <div class="col-xl-3">
+                                                    <div class="fs-6 fw-semibold mt-2 mb-3">Google review count</div>
+                                                </div>
+                                                <div class="col-xl-9 fv-row fv-plugins-icon-container">
+                                                    <input type="number" class="form-control" name="google_review_count"
+                                                        step="1" min="0" placeholder="243"
+                                                        value="{{ $settings->valueOf('google_review_count') }}">
+                                                    <div class="text-muted fs-8 mt-1">How many reviews Google shows. Update it when it changes.</div>
+                                                    <div class="fv-plugins-message-container invalid-feedback"></div>
+                                                </div>
+                                            </div>
                                             {{-- <div class="row mb-8">
                                                 <div class="col-xl-3">
                                                     <div class="fs-6 fw-semibold mt-2 mb-3">Map Embed</div>
