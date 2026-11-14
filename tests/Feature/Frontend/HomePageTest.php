@@ -11,6 +11,7 @@ use App\Models\ShopClosure;
 use App\Models\Testimonial;
 use App\Models\Work;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\FakesUploads;
 use Tests\Concerns\SeedsShopHours;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class HomePageTest extends TestCase
 {
+    use FakesUploads;
     use RefreshDatabase;
     use SeedsShopHours;
 
@@ -60,12 +62,16 @@ class HomePageTest extends TestCase
         $this->assertStringContainsString('Look sharp.', $body);
 
         // Everything that depends on a table is absent, heading and all.
-        foreach (['id="services"', 'id="barbers"', 'id="gallery"', 'id="videos"', 'Good to', 'The word is'] as $section) {
+        foreach (['id="services"', 'id="barbers"', 'Good to', 'The word is'] as $section) {
             $this->assertStringNotContainsString($section, $body, "An empty $section section was drawn.");
         }
 
-        // The design's stripe stands in for the missing hero photo.
-        $this->assertStringContainsString('bg-stripes', $body);
+        // The photos are the design's own, not stripes: the hero, the
+        // gallery strip, inside the shop, the closing band.
+        $this->assertStringContainsString('frontend_assets/media/photos/p04-', $body);
+        $this->assertStringContainsString('id="gallery"', $body);
+        $this->assertStringContainsString('id="shop"', $body);
+        $this->assertStringNotContainsString('data-source="cms"', $body);
     }
 
     // ---------- the menu ----------
@@ -155,13 +161,14 @@ class HomePageTest extends TestCase
 
     public function test_gallery_reviews_and_faqs_come_from_their_tables(): void
     {
-        Work::create(['title' => 'Mid fade', 'slug' => 'mid-fade', 'image' => 'uploads/works/a.jpg', 'is_featured' => 1]);
+        Work::create(['title' => 'Mid fade', 'slug' => 'mid-fade', 'image' => $this->fakeUpload('uploads/works/a.jpg'), 'is_featured' => 1]);
         Testimonial::create(['name' => 'Marcus R.', 'message' => 'Best fade in years.', 'rating' => 5]);
         Faq::create(['question' => 'Do you take walk-ins?', 'answer' => 'When a chair is free.']);
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('uploads/works/a.jpg', false)
+            ->assertSee('-a.webp', false)
+            ->assertSee('alt="Mid fade"', false)
             ->assertSee('Best fade in years.')
             ->assertSee('Marcus R.')
             ->assertSee('Do you take walk-ins?')
@@ -231,8 +238,9 @@ class HomePageTest extends TestCase
 
     public function test_the_video_section_waits_for_its_files(): void
     {
-        // None of the configured clips exist in a fresh checkout.
-        config(['site.videos' => [['src' => 'frontend_assets/media/nope.mp4', 'poster' => 'frontend_assets/media/nope.jpg']]]);
+        // A clip whose files were never built is left out — and with none
+        // left, the whole section.
+        config(['site.design.videos' => [['video' => 'video/nope', 'poster' => 'posters/nope']]]);
 
         $this->get('/')->assertOk()->assertDontSee('Watch the');
     }

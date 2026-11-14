@@ -1,7 +1,8 @@
 /*
  * The public site's shell behaviour. Small on purpose: every page is
  * server-rendered and works without this file. What it adds is a menu that
- * opens on a phone and videos that only download once they are on screen.
+ * opens on a phone and videos that only download on a wide screen, once they
+ * are on it.
  *
  * Loaded with `defer` on every page, fingerprinted by App\Support\Asset.
  */
@@ -49,36 +50,76 @@
     // ---------- videos ----------
 
     /*
-     * "Watch the work" is four portrait clips below the fold. Each is
-     * preload="none" with a poster, so the page costs four small images until
-     * someone scrolls down — and only then does a clip load and play.
+     * "Watch the work" arrives as four poster images (partials/video-grid),
+     * each box carrying its clip's URL in data-video. Nothing is a <video>
+     * until this decides it should be:
      *
-     * Muted, looped, inline: the only combination every mobile browser will
-     * autoplay. Anyone who asked their system for less motion gets the posters
-     * and a control bar, and nothing moves by itself.
+     *   - 860px and wider, and no request for reduced motion: as a box scrolls
+     *     into view a muted, looping, inline clip is laid over its poster and
+     *     played; it pauses when it leaves, and again if the window narrows.
+     *   - a phone, or reduced motion: the poster stays. No video is fetched.
+     *
+     * Muted + inline + playsinline is the only combination every browser
+     * will play without a tap.
      */
-    var clips = document.querySelectorAll('video[data-autoplay]');
-    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var boxes = document.querySelectorAll('[data-video]');
+    var desk = window.matchMedia('(min-width: 860px)');
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (clips.length) {
-        if (still || !('IntersectionObserver' in window)) {
-            clips.forEach(function (video) { video.controls = true; });
-        } else {
-            var observer = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
-                    var video = entry.target;
+    function clipFor(box) {
+        var video = box.querySelector('video');
+        if (video) return video;
 
-                    if (entry.isIntersecting) {
-                        video.muted = true;
-                        var playing = video.play();
-                        if (playing && playing.catch) playing.catch(function () { video.controls = true; });
-                    } else if (!video.paused) {
-                        video.pause();
-                    }
-                });
-            }, { threshold: 0.35 });
+        var poster = box.querySelector('img');
+        video = document.createElement('video');
+        video.muted = true;
+        video.defaultMuted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('muted', '');
+        video.setAttribute('aria-hidden', 'true');
+        video.preload = 'metadata';
+        if (poster) video.poster = poster.currentSrc || poster.src;
+        video.className = 'absolute inset-0 h-full w-full object-cover';
+        video.src = box.getAttribute('data-video');
+        box.appendChild(video);
+        return video;
+    }
 
-            clips.forEach(function (video) { observer.observe(video); });
-        }
+    if (boxes.length && !still && 'IntersectionObserver' in window) {
+        var visible = new Set();
+
+        var watcher = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                var box = entry.target;
+
+                if (entry.isIntersecting) {
+                    visible.add(box);
+                    if (!desk.matches) return;
+                    var playing = clipFor(box).play();
+                    if (playing && playing.catch) playing.catch(function () {});
+                } else {
+                    visible.delete(box);
+                    var video = box.querySelector('video');
+                    if (video && !video.paused) video.pause();
+                }
+            });
+        }, { threshold: 0.35 });
+
+        boxes.forEach(function (box) { watcher.observe(box); });
+
+        var onDesk = function (event) {
+            boxes.forEach(function (box) {
+                var video = box.querySelector('video');
+                if (!event.matches) {
+                    if (video && !video.paused) video.pause();
+                } else if (visible.has(box)) {
+                    var playing = clipFor(box).play();
+                    if (playing && playing.catch) playing.catch(function () {});
+                }
+            });
+        };
+        if (desk.addEventListener) desk.addEventListener('change', onDesk);
     }
 })();

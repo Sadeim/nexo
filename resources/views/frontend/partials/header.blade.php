@@ -1,5 +1,5 @@
 {{--
-    The site header: logo, five links and Book now.
+    The site header: logo, five links, the music's switch and Book now.
 
     Sticky, translucent, 72px. Below 860px the links fold into a menu that
     opens beneath the bar; frontend_assets/js/site.js does the opening, and
@@ -31,6 +31,12 @@
                     {{ $link['label'] }}
                 </a>
             @endforeach
+
+            {{-- The music's switch. On a phone it is in the book bar. --}}
+            @hasSection('no_music')
+            @else
+                @include('frontend.partials.music-toggle', ['class' => 'h-12 w-12'])
+            @endif
 
             <a href="{{ route('book') }}"
                class="book-now-btn btn-gold h-btn-sm px-6 text-label">

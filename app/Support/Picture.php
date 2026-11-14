@@ -108,19 +108,10 @@ class Picture
                 return null;
             }
 
-            $image = Image::make($source);
-
-            // Never enlarge: a small upload stays its own size.
-            if ($image->width() > $width) {
-                $image->widen($width);
-            }
-
             // Encoded in memory and written beside, then moved: two visitors
             // arriving at once must not leave a half-written file that the
-            // next one is served. (Not ->save(): Intervention picks the format
-            // from the file's extension and would ignore the WebP encode.)
-            $bytes = (string) $image->encode('webp', self::QUALITY);
-            $image->destroy();
+            // next one is served.
+            $bytes = self::encodeWebp($source, $width);
 
             $temporary = $absolute.'.'.bin2hex(random_bytes(4)).'.tmp';
 
@@ -144,6 +135,32 @@ class Picture
 
             return null;
         }
+    }
+
+    /**
+     * One image file as WebP bytes at most $width wide — never enlarged, so a
+     * small source stays its own size.
+     *
+     * The one encoder for every image the public site serves: uploads resized
+     * on first request (derive), and the design's photos built ahead of time
+     * by `php artisan media:build`. Same quality, same format, either way.
+     *
+     * Throws on an unreadable source; callers decide what that costs them.
+     */
+    public static function encodeWebp(string $source, int $width): string
+    {
+        $image = Image::make($source);
+
+        if ($image->width() > $width) {
+            $image->widen($width);
+        }
+
+        // Not ->save(): Intervention picks the format from the file's
+        // extension and would ignore the WebP encode.
+        $bytes = (string) $image->encode('webp', self::QUALITY);
+        $image->destroy();
+
+        return $bytes;
     }
 
     /** "uploads/…" for a local upload path, null for anything else. */

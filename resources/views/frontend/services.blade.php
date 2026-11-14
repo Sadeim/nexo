@@ -27,7 +27,7 @@
             <section class="px-gutter pt-[clamp(40px,6vw,72px)]" aria-label="Featured services">
                 <div class="wrap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach ($services->take(4) as $service)
-                        @include('frontend.partials.service-card', ['service' => $service])
+                        @include('frontend.partials.service-card', ['service' => $service, 'image' => $serviceImages[$service->id] ?? null])
                     @endforeach
                 </div>
             </section>

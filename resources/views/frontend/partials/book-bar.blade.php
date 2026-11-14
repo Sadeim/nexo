@@ -7,10 +7,16 @@
 
     $bookBarLabel arrives already escaped (it is a Blade section), hence {!! !!}.
 --}}
-<div class="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-ink/95 px-4 py-2 backdrop-blur-md md:hidden"
+<div class="fixed inset-x-0 bottom-0 z-[60] flex gap-2 border-t border-line bg-ink/95 px-4 py-2 backdrop-blur-md md:hidden"
      data-book-bar>
+    {{-- The music's switch, on a phone (the header carries it at 860px+). --}}
+    @hasSection('no_music')
+    @else
+        @include('frontend.partials.music-toggle', ['class' => 'h-14 w-14'])
+    @endif
+
     <a href="{{ ! empty($bookBarBarber) ? route('book', ['barber' => html_entity_decode($bookBarBarber)]) : route('book') }}"
-       class="book-now-btn btn-gold flex w-full text-[15px] tracking-tag">
+       class="book-now-btn btn-gold flex min-w-0 flex-1 text-[15px] tracking-tag">
         {!! ! empty($bookBarLabel) ? $bookBarLabel : 'Book now' !!}
     </a>
 </div>

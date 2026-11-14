@@ -1,0 +1,201 @@
+/*
+ * The background music: off until tapped, then on across the site.
+ *
+ * THE RULES
+ *   - Off by default. Nothing plays, and nothing downloads (the <audio> is
+ *     preload="none"), until somebody taps a speaker.
+ *   - On is remembered, and so is off, in localStorage — with the position,
+ *     so the next page carries on where this one was rather than starting
+ *     the loop again.
+ *   - A browser will not start sound on a page by itself. When the next page
+ *     loads with the music on, it tries; if the browser says no, the music
+ *     starts on the visitor's first tap or key press on that page.
+ *   - Somebody who asked their system for reduced motion never gets that
+ *     automatic resume: on a new page the speaker shows off, and only their
+ *     own tap on it plays.
+ *   - Quiet: volume 0.35, looped.
+ *   - Never on the booking form's details step and after (step 4+: the phone
+ *     number, the confirm). It pauses there and the speakers go away; going
+ *     back to an earlier step brings it back if it was on.
+ *
+ * Loaded only by partials/music, on public pages.
+ */
+(function () {
+    'use strict';
+
+    var audio = document.querySelector('audio[data-site-music]');
+    var toggles = Array.prototype.slice.call(document.querySelectorAll('[data-music-toggle]'));
+    if (!audio || !toggles.length) return;
+
+    var KEY = 'nexo.music';
+    var VOLUME = 0.35;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function read() {
+        try {
+            var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+            return saved && typeof saved === 'object' ? saved : { on: false, t: 0 };
+        } catch (e) {
+            return { on: false, t: 0 };
+        }
+    }
+
+    function write() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode: this page only */ }
+    }
+
+    var state = read();
+    var blocked = false;     // the booking form's step 4+
+    var waiting = null;      // the one-time "first tap" listener, while armed
+    var seeking = false;     // resuming: the saved position is not this page's yet
+
+    function show(playing) {
+        toggles.forEach(function (button) {
+            button.setAttribute('aria-pressed', playing ? 'true' : 'false');
+            button.setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
+        });
+    }
+
+    // Resume from the saved position once the file's length is known. The
+    // loop is 32 s, so any saved time folds back into it.
+    //
+    // A server that answers byte ranges (this host does) can seek at once; one
+    // that does not can only seek inside what has downloaded, so the seek is
+    // tried again as the file arrives — it is small, so not for long.
+    function seekOnce() {
+        var t = Number(state.t) || 0;
+        if (!t) return;
+
+        var target = null;
+        var events = ['loadedmetadata', 'progress', 'canplaythrough'];
+
+        var go = function (event) {
+            if (!audio.duration || !isFinite(audio.duration)) return;
+            if (target === null) target = t % audio.duration;
+            if (Math.abs(audio.currentTime - target) < 1) return done();
+
+            var seekable = audio.seekable;
+            if (seekable && seekable.length && seekable.end(seekable.length - 1) >= target) {
+                audio.currentTime = target;
+                if (Math.abs(audio.currentTime - target) < 1) return done();
+            }
+
+            // All of it here and still not seekable: this server cannot
+            // seek. Play on from where it is.
+            if (event && event.type === 'canplaythrough') done();
+        };
+        var done = function () {
+            seeking = false;
+            events.forEach(function (type) { audio.removeEventListener(type, go); });
+        };
+
+        // Until the seek lands, the saved position is the right one — not the
+        // 0.2 s this page has played so far.
+        seeking = true;
+        events.forEach(function (type) { audio.addEventListener(type, go); });
+        if (audio.readyState >= 1) go();
+    }
+
+    function play() {
+        if (blocked) return;
+        audio.volume = VOLUME;
+        audio.loop = true;
+        if (audio.currentTime === 0) seekOnce();
+        var started = audio.play();
+        if (started && started.then) {
+            started.then(function () { show(true); disarm(); }, function () { show(false); arm(); });
+        } else {
+            show(true);
+        }
+    }
+
+    function pause() {
+        audio.pause();
+        show(false);
+        save();
+    }
+
+    function save() {
+        if (audio.currentTime && !seeking) state.t = audio.currentTime;
+        write();
+    }
+
+    // The browser refused to start by itself: start on the first gesture
+    // anywhere — except on a speaker, which handles its own tap.
+    function arm() {
+        if (waiting || !state.on || reduce || blocked) return;
+        waiting = function (event) {
+            if (event.target.closest && event.target.closest('[data-music-toggle]')) return;
+            disarm();
+            if (state.on) play();
+        };
+        ['pointerdown', 'keydown', 'touchend'].forEach(function (type) {
+            document.addEventListener(type, waiting, true);
+        });
+    }
+
+    function disarm() {
+        if (!waiting) return;
+        ['pointerdown', 'keydown', 'touchend'].forEach(function (type) {
+            document.removeEventListener(type, waiting, true);
+        });
+        waiting = null;
+    }
+
+    toggles.forEach(function (button) {
+        button.addEventListener('click', function () {
+            if (audio.paused) {
+                state.on = true;
+                write();
+                play();
+            } else {
+                state.on = false;
+                pause();
+                disarm();
+            }
+        });
+    });
+
+    // Keep the position as it plays (every few seconds, not every frame) and
+    // as the page goes away.
+    var lastSaved = 0;
+    audio.addEventListener('timeupdate', function () {
+        if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); save(); }
+    });
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
+
+    // ---------- the booking form: quiet from step 4 ----------
+
+    var steps = Array.prototype.slice.call(document.querySelectorAll('section[data-step]'));
+
+    function checkStep() {
+        var current = steps.filter(function (section) { return !section.hidden; })[0];
+        // No step showing (mid-change): nothing to decide yet.
+        if (!current) return;
+        var step = Number(current.getAttribute('data-step'));
+        var wasBlocked = blocked;
+        blocked = step >= 4;
+
+        toggles.forEach(function (button) { button.hidden = blocked; });
+
+        if (blocked && !wasBlocked) {
+            disarm();
+            if (!audio.paused) { audio.pause(); save(); }
+            show(false);
+        } else if (!blocked && wasBlocked && state.on && !reduce) {
+            play();
+        }
+    }
+
+    if (steps.length && 'MutationObserver' in window) {
+        var observer = new MutationObserver(checkStep);
+        steps.forEach(function (section) { observer.observe(section, { attributes: true, attributeFilter: ['hidden'] }); });
+        checkStep();
+    }
+
+    // ---------- this page ----------
+
+    show(false);
+    if (state.on && !reduce && !blocked) play();
+})();

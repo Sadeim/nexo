@@ -14,6 +14,7 @@ use App\Models\Testimonial;
 use App\Models\Work;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\FakesUploads;
 use Tests\Concerns\SeedsShopHours;
 use Tests\TestCase;
 
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class PublicPagesTest extends TestCase
 {
+    use FakesUploads;
     use RefreshDatabase;
     use SeedsShopHours;
 
@@ -222,12 +224,16 @@ class PublicPagesTest extends TestCase
      */
     public function test_the_gallery_shows_every_work_with_a_photo(): void
     {
+        $this->fakeUpload('uploads/works/a.jpg');
+        $this->fakeUpload('uploads/works/b.jpg');
         $this->fill();
 
         $this->get(route('gallery'))
             ->assertOk()
-            ->assertSee('uploads/works/a.jpg', false)
-            ->assertSee('uploads/works/b.jpg', false);
+            ->assertSee('-a.webp', false)
+            ->assertSee('-b.webp', false)
+            // …and the design's photos for the places that are left.
+            ->assertSee('frontend_assets/media/photos/', false);
     }
 
     // ---------- contact ----------
@@ -266,12 +272,18 @@ class PublicPagesTest extends TestCase
             ->assertSee('destination_place_id='.config('site.google.place_id'), false);
     }
 
-    public function test_contact_photos_come_from_the_dashboard(): void
+    public function test_contact_photos_are_the_designs_until_the_shop_uploads_one(): void
     {
-        Section::create(['key' => 'contact_page', 'image' => 'uploads/sections/contact.jpg', 'is_active' => 1]);
+        $this->get(route('contact'))
+            ->assertOk()
+            ->assertSee('frontend_assets/media/photos/p17-', false)
+            ->assertDontSee('data-source="cms"', false);
+
+        Section::create(['key' => 'contact_page', 'image' => $this->fakeUpload('uploads/sections/contact.jpg'), 'is_active' => 1]);
 
         $this->get(route('contact'))
             ->assertOk()
-            ->assertSee(asset('uploads/sections/contact.jpg'), false);
+            ->assertSee('-contact.webp', false)
+            ->assertSee('data-source="cms"', false);
     }
 }

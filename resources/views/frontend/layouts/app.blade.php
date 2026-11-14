@@ -102,6 +102,11 @@
         ])
     @endif
 
+    @hasSection('no_music')
+    @else
+        @include('frontend.partials.music')
+    @endif
+
     <script src="{{ \App\Support\Asset::url('frontend_assets/js/site.js') }}" defer></script>
     @stack('scripts')
 </body>

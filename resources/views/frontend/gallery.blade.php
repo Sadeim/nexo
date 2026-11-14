@@ -2,8 +2,9 @@
 @section('title', 'Gallery — '.$site->name())
 @section('description', 'Fades, cuts and shaves fresh out of the chair at Nexo Barbershop in Arlington Heights.')
 
-{{-- Gallery.dc.html. The photos are the works table, as before — every one
-     with an image, the featured ones first. --}}
+{{-- Gallery.dc.html. The shop's own works first — every one with a real
+     upload, the featured ones first — then the design's photos for the
+     places the design draws that are still empty. --}}
 
 @section('content')
     @include('frontend.partials.page-head', [
@@ -12,23 +13,18 @@
 
     @if (count($videos))
         <section class="px-gutter pt-[clamp(40px,6vw,72px)]" aria-label="Videos">
-            <div class="wrap grid grid-cols-2 gap-2 md:grid-cols-4">
-                @foreach ($videos as $clip)
-                    <video src="{{ $clip['src'] }}" poster="{{ $clip['poster'] }}"
-                           muted loop playsinline preload="none" data-autoplay
-                           width="360" height="640"
-                           class="block aspect-[9/16] w-full rounded bg-surface object-cover"></video>
-                @endforeach
+            <div class="wrap">
+                @include('frontend.partials.video-grid', ['videos' => $videos])
             </div>
         </section>
     @endif
 
     <section class="px-gutter pb-section pt-[clamp(40px,6vw,72px)]" aria-labelledby="gallery-title">
         <div class="wrap">
-            @if ($works->isEmpty())
+            @if (! count($gallery))
                 <p class="m-0 text-body-l text-paper-muted">New photos are on their way.</p>
             @else
-                @include('frontend.partials.gallery-grid', ['works' => $works])
+                @include('frontend.partials.gallery-grid', ['items' => $gallery])
             @endif
         </div>
     </section>

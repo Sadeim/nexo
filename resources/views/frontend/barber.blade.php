@@ -46,6 +46,7 @@
             'initials' => 'text-[clamp(96px,14vw,176px)]',
             'eager'    => true,
             'priority' => true,
+            'sizes'    => '(min-width: 860px) 50vw, 100vw',
         ])
     </div>
 

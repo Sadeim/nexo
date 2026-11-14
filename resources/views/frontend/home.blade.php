@@ -5,14 +5,12 @@
     shop's own data.
 
     Every list is a CMS table read through App\Services\PublicSite. Every
-    image is the shop's upload when there is one and the design's stripe when
-    there is not. A section whose table is empty is left out entirely rather
-    than drawn with nothing in it.
+    photo is the design's own (config/site.php, 'design') unless the shop has
+    uploaded one for that slot. A section whose table is empty is left out
+    entirely rather than drawn with nothing in it.
 
-    The design's ambient-music toggle in "Watch the work" is not here. It
-    synthesised chords in the browser and started them on the first tap
-    anywhere on the page; that is a decision for the shop to make on purpose,
-    not one to ship by default.
+    The design's music is the header's toggle (frontend.partials.music), off
+    until somebody turns it on — not the design's start-on-first-tap.
 --}}
 
 @section('content')
@@ -24,13 +22,11 @@
             {{-- The page's largest image, so it is fetched first and never
                  lazy. An <img> rather than a CSS background so the browser
                  finds it while it is still reading the HTML. --}}
-            <img src="{{ \App\Support\Picture::url($heroImage, 1600) }}"
-                 @if ($heroSet = \App\Support\Picture::srcset($heroImage, [640, 960, 1600]))
-                     srcset="{{ $heroSet }}" sizes="100vw"
-                 @endif
-                 alt="" fetchpriority="high" decoding="async"
-                 width="1600" height="1000"
-                 class="absolute inset-0 -z-20 h-full w-full object-cover object-[center_30%]">
+            @include('frontend.partials.picture', [
+                'image' => $heroImage, 'width' => 960, 'sizes' => '100vw', 'priority' => true,
+                'uploadWidths' => [640, 960, 1600], 'alt' => '',
+                'class' => 'absolute inset-0 -z-20 h-full w-full object-cover object-[center_30%]',
+            ])
         @else
             <div class="bg-stripes absolute inset-0 -z-20"></div>
         @endif
@@ -87,14 +83,7 @@
                     <h2 id="videos-title" class="headline">Watch the <span class="accent">work.</span></h2>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-                    @foreach ($videos as $clip)
-                        <video src="{{ $clip['src'] }}" poster="{{ $clip['poster'] }}"
-                               muted loop playsinline preload="none" data-autoplay
-                               width="360" height="640"
-                               class="block aspect-[9/16] w-full rounded bg-surface object-cover"></video>
-                    @endforeach
-                </div>
+                @include('frontend.partials.video-grid', ['videos' => $videos])
             </div>
         </section>
     @endif
@@ -110,7 +99,7 @@
 
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach ($services->take(4) as $service)
-                        @include('frontend.partials.service-card', ['service' => $service])
+                        @include('frontend.partials.service-card', ['service' => $service, 'image' => $serviceImages[$service->id] ?? null])
                     @endforeach
                 </div>
 
@@ -162,7 +151,7 @@
     @endif
 
     {{-- ---------- gallery ---------- --}}
-    @if ($gallery->isNotEmpty())
+    @if (count($gallery))
         <section class="band" id="gallery" aria-labelledby="gallery-title">
             <div class="wrap">
                 <div class="mb-12 flex flex-wrap items-end justify-between gap-6">
@@ -175,7 +164,7 @@
                     </a>
                 </div>
 
-                @include('frontend.partials.gallery-grid', ['works' => $gallery])
+                @include('frontend.partials.gallery-grid', ['items' => $gallery])
             </div>
         </section>
     @endif
@@ -191,8 +180,10 @@
 
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($shopPhotos as $photo)
-                        <img src="{{ \App\Support\Picture::url($photo, 800) }}" alt="Inside Nexo Barbershop" loading="lazy" decoding="async"
-                             width="800" height="600" class="aspect-[4/3] w-full rounded bg-surface object-cover">
+                        @include('frontend.partials.picture', [
+                            'image' => $photo, 'width' => 640, 'sizes' => '(min-width: 960px) 33vw, (min-width: 560px) 50vw, 100vw',
+                            'alt' => 'Inside Nexo Barbershop', 'class' => 'aspect-[4/3] w-full rounded bg-surface object-cover',
+                        ])
                     @endforeach
                 </div>
             </div>
@@ -270,9 +261,11 @@
     {{-- ---------- closing ---------- --}}
     <section class="relative isolate overflow-hidden px-gutter py-[clamp(96px,14vw,192px)] text-center"
              aria-labelledby="closing-title">
-        @if ($shopPhotos[1] ?? $heroImage)
-            <img src="{{ \App\Support\Picture::url($shopPhotos[1] ?? $heroImage, 1600) }}" alt="" loading="lazy" decoding="async"
-                 width="1600" height="900" class="absolute inset-0 -z-20 h-full w-full object-cover">
+        @if ($closingImage)
+            @include('frontend.partials.picture', [
+                'image' => $closingImage, 'width' => 960, 'sizes' => '100vw', 'alt' => '',
+                'class' => 'absolute inset-0 -z-20 h-full w-full object-cover',
+            ])
         @else
             <div class="bg-stripes absolute inset-0 -z-20"></div>
         @endif

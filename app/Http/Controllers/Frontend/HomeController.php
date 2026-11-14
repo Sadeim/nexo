@@ -23,7 +23,6 @@ use App\Models\How;
 use App\Models\Instagram;
 use App\Models\Newsletter;
 
-use App\Models\Section;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Slider;
@@ -68,9 +67,11 @@ class HomeController extends Controller
             'offToday' => PublicSite::safely(fn () => $site->offBarberIds($barbers), []),
             'services' => $services,
             'packages' => PublicSite::safely(fn () => $site->packages(), collect()),
-            'gallery' => PublicSite::safely(fn () => $site->gallery(8), collect()),
+            'serviceImages' => PublicSite::safely(fn () => $site->serviceImages($services->take(4)), []),
+            'gallery' => PublicSite::safely(fn () => $site->gallery('gallery_home'), []),
             'heroImage' => PublicSite::safely(fn () => $site->heroImage(), null),
             'shopPhotos' => PublicSite::safely(fn () => $site->shopPhotos(), []),
+            'closingImage' => PublicSite::safely(fn () => $site->closingImage(), null),
             'reviews' => PublicSite::safely(fn () => $site->reviews(), collect()),
             'rating' => $site->rating(),
             'faqs' => PublicSite::safely(fn () => $site->faqs(), collect()),
@@ -83,25 +84,25 @@ class HomeController extends Controller
     {
         $site = app(PublicSite::class);
 
+        $services = PublicSite::safely(fn () => $site->services(), collect());
+
         return view('frontend.services', [
-            'services' => PublicSite::safely(fn () => $site->services(), collect()),
+            'services' => $services,
+            'serviceImages' => PublicSite::safely(fn () => $site->serviceImages($services->take(4)), []),
             'packages' => PublicSite::safely(fn () => $site->packages(), collect()),
         ]);
     }
 
     /**
-     * The gallery: every work with a photo, featured first.
-     *
-     * The old page showed only the works NOT marked featured, because the
-     * featured ones were on the homepage. The homepage now shows a handful
-     * and links here, so this page shows them all.
+     * The gallery: the shop's own works first — every one — then the
+     * design's photos for the places the design draws that are still empty.
      */
     public function gallery()
     {
         $site = app(PublicSite::class);
 
         return view('frontend.gallery', [
-            'works' => PublicSite::safely(fn () => $site->gallery(), collect()),
+            'gallery' => PublicSite::safely(fn () => $site->gallery('gallery_page'), []),
             'videos' => $site->videos(),
         ]);
     }
@@ -414,25 +415,14 @@ class HomeController extends Controller
 
     /**
      * Contact. The hours are ShopSettings', through the same formatting the
-     * footer uses; the photos are the contact page's own image and the about
-     * block's two, all from the dashboard.
+     * footer uses; the photos are the design's, the first replaced by the
+     * contact page's own image when the shop has uploaded one.
      */
     public function contactUs()
     {
         $site = app(PublicSite::class);
 
-        $contactImage = PublicSite::safely(
-            fn () => Section::where('key', 'contact_page')->value('image'),
-            null
-        );
-
-        $photos = collect([$contactImage])
-            ->concat(PublicSite::safely(fn () => $site->shopPhotos(), []))
-            ->filter()
-            ->unique()
-            ->take(3)
-            ->values()
-            ->all();
+        $photos = PublicSite::safely(fn () => $site->contactPhotos(), []);
 
         $address = \App\Support\Site::current()->address();
         $placeId = config('site.google.place_id');

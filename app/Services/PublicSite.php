@@ -9,6 +9,8 @@ use App\Models\Service;
 use App\Models\Slider;
 use App\Models\Testimonial;
 use App\Models\Work;
+use App\Support\Media;
+use App\Support\SiteImage;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -21,9 +23,11 @@ use Illuminate\Support\Facades\Log;
  * FAQs, the slider, the about block — so Ahmed edits the same rows in the
  * same dashboard screens and the new pages show them.
  *
- * The rule for images: the CMS wins. A page shows the shop's own upload when
- * there is one and the design's striped placeholder when there is not, never
- * a stock photo pretending to be this shop.
+ * The rule for images: THE DESIGN IS THE DEFAULT. Every slot the Claude
+ * Design project draws a photo in shows that photo (config/site.php,
+ * 'design'), and the shop's own upload replaces it only when there really is
+ * one — App\Support\SiteImage::pick. A theme's demo path in a CMS field
+ * counts as empty.
  *
  * Sections are dropped, not faked, when their table is empty: no FAQ heading
  * over no questions, no reviews band with no reviews in it.
@@ -84,48 +88,159 @@ class PublicSite
     }
 
     /**
-     * Gallery photos — the works table, featured first.
+     * The gallery: the shop's own works first, then the design's photos for
+     * whatever places are left.
      *
-     * @return Collection<int, Work>
+     * Each place is a slot like any other — a real upload takes it, and the
+     * design's photo holds it until one does. The homepage has as many places
+     * as the design draws (gallery_home); the gallery page as many as its
+     * design draws, or every work the shop has uploaded if that is more.
+     *
+     * @param  string  $set  'gallery_home' or 'gallery_page'
+     * @return list<array{image:\App\Support\SiteImage, alt:string}>
      */
-    public function gallery(?int $limit = null): Collection
+    public function gallery(string $set = 'gallery_page'): array
     {
-        $query = Work::query()
+        $design = (array) config('site.design.'.$set, []);
+
+        $uploads = Work::query()
             ->whereNotNull('image')
             ->where('image', '!=', '')
             ->orderByDesc('is_featured')
-            ->orderByDesc('id');
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Work $work) => ($image = SiteImage::upload($work->image, 600, 750))
+                ? ['image' => $image, 'alt' => $work->title ?: 'A cut at Nexo Barbershop']
+                : null)
+            ->filter()
+            ->values()
+            ->all();
 
-        return $limit ? $query->take($limit)->get() : $query->get();
+        if ($set === 'gallery_home') {
+            $uploads = array_slice($uploads, 0, count($design));
+        }
+
+        $fill = collect(array_slice($design, count($uploads)))
+            ->map(fn (string $id) => ($image = SiteImage::design($id))
+                ? ['image' => $image, 'alt' => 'Nexo Barbershop']
+                : null)
+            ->filter()
+            ->values()
+            ->all();
+
+        return array_merge($uploads, $fill);
     }
 
     /**
-     * The homepage's hero image: the slider's, if it has one.
-     *
-     * A path, not a URL — the page asks App\Support\Picture for it at the
-     * widths it draws it, which is how a 1.7 MB upload becomes a 90 KB hero.
+     * The homepage's hero: the slider's image if the shop uploaded one, else
+     * the design's.
      */
-    public function heroImage(): ?string
+    public function heroImage(): ?SiteImage
     {
-        $image = Slider::query()->orderBy('id')->value('image');
-
-        return filled($image) ? $image : null;
+        return SiteImage::pick(
+            self::safely(fn () => Slider::query()->orderBy('id')->value('image'), null),
+            config('site.design.hero')
+        );
     }
 
     /**
-     * "Inside the shop": the about block's two photos.
+     * "Inside the shop": three places, the first two the about block's
+     * photos when they are real uploads.
      *
-     * @return list<string>
+     * @return list<SiteImage>
      */
     public function shopPhotos(): array
     {
-        $about = About::query()->orderBy('id')->first();
+        $about = self::safely(fn () => About::query()->orderBy('id')->first(), null);
+        $cms = [$about?->image1, $about?->image2];
 
-        // Paths, sized by the page through App\Support\Picture.
-        return collect([$about?->image1, $about?->image2])
-            ->filter(fn ($path) => filled($path))
-            ->values()
-            ->all();
+        return $this->slots((array) config('site.design.shop', []), $cms);
+    }
+
+    /** "Look sharp. Book now." — the design's; there is no CMS field for it. */
+    public function closingImage(): ?SiteImage
+    {
+        return SiteImage::design(config('site.design.closing'));
+    }
+
+    /**
+     * The contact page's three photos; the first is the contact page
+     * section's image when the shop uploaded one.
+     *
+     * @return list<SiteImage>
+     */
+    public function contactPhotos(): array
+    {
+        $cms = [self::safely(fn () => \App\Models\Section::where('key', 'contact_page')->value('image'), null)];
+
+        return $this->slots((array) config('site.design.contact', []), $cms);
+    }
+
+    /**
+     * The photo for each featured service card, keyed by service id: the
+     * service's own upload, else a design photo matched by its name.
+     *
+     * @param  Collection<int, Service>  $services
+     * @return array<int, SiteImage>
+     */
+    public function serviceImages(Collection $services): array
+    {
+        $match = (array) config('site.design.services.match', []);
+        $spare = (array) config('site.design.services.spare', []);
+        $used = [];
+        $images = [];
+
+        // Uploads first, so a design photo is never spent on a card that
+        // will not show it.
+        foreach ($services as $service) {
+            if ($upload = SiteImage::upload($service->image, 600, 800)) {
+                $images[$service->id] = $upload;
+            }
+        }
+
+        foreach ($services as $service) {
+            if (isset($images[$service->id])) {
+                continue;
+            }
+
+            $chosen = null;
+            foreach ($match as $pattern => $id) {
+                if (! in_array($id, $used, true) && preg_match('/\b('.$pattern.')/i', (string) $service->name)) {
+                    $chosen = $id;
+                    break;
+                }
+            }
+
+            $chosen ??= collect($spare)->first(fn ($id) => ! in_array($id, $used, true));
+
+            if ($chosen && ($image = SiteImage::design($chosen))) {
+                $used[] = $chosen;
+                $images[$service->id] = $image;
+            }
+        }
+
+        return $images;
+    }
+
+    /**
+     * Design slots, each replaced by the CMS value at the same position when
+     * that is a real upload.
+     *
+     * @param  list<string>  $design
+     * @param  list<?string>  $cms
+     * @return list<SiteImage>
+     */
+    private function slots(array $design, array $cms): array
+    {
+        $images = [];
+
+        foreach ($design as $i => $id) {
+            if ($image = SiteImage::pick($cms[$i] ?? null, $id)) {
+                $images[] = $image;
+            }
+        }
+
+        return $images;
     }
 
     /**
@@ -185,26 +300,23 @@ class PublicSite
     }
 
     /**
-     * The "Watch the work" clips whose files are actually on disk.
+     * The "Watch the work" clips: each a video and its poster, both from the
+     * design. A clip missing either is left out, and the section with it when
+     * none are left — never an empty black box where a video was meant to be.
      *
-     * @return list<array{src:string, poster:string}>
+     * @return list<array{src:string, poster:SiteImage}>
      */
     public function videos(): array
     {
         $clips = [];
 
-        foreach ((array) config('site.videos', []) as $clip) {
-            $src = $clip['src'] ?? null;
-            $poster = $clip['poster'] ?? null;
+        foreach ((array) config('site.design.videos', []) as $clip) {
+            $src = Media::fileUrl($clip['video'] ?? '');
+            $poster = SiteImage::design($clip['poster'] ?? null);
 
-            if (! $src || ! $poster || ! is_file(public_path($src)) || ! is_file(public_path($poster))) {
-                continue;
+            if ($src && $poster) {
+                $clips[] = ['src' => $src, 'poster' => $poster];
             }
-
-            $clips[] = [
-                'src' => \App\Support\Asset::url($src),
-                'poster' => \App\Support\Asset::url($poster),
-            ];
         }
 
         return $clips;

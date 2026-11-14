@@ -28,22 +28,56 @@ return [
     ],
 
     /*
-     * The four portrait clips in "Watch the work".
+     * Which of the Claude Design project's files goes in which slot.
      *
-     * Files under public/, not CMS rows: nothing in the dashboard manages
-     * video yet. A clip whose file is missing is left out, and the whole
-     * section is left out when none are present — the page should never show
-     * an empty black box where a video was meant to be.
+     * Ids are App\Support\Media's ("photos/p04"), built from
+     * resources/media/design by `php artisan media:build`. Each slot is
+     * exactly where the design draws that file (Home, Gallery, Contact and
+     * Services .dc.html).
      *
-     * Each needs a poster: the section is below the fold and the videos load
-     * only when it scrolls into view, so the poster is what most visitors see
-     * first and what Lighthouse sees at all.
+     * THE DESIGN IS THE DEFAULT. A slot shows the shop's own upload instead
+     * only when there is a real one (App\Support\SiteImage::pick) — the CMS
+     * field each slot reads is named beside it.
+     *
+     * Every id here must be in the manifest; MediaManifestTest walks this
+     * whole array.
      */
-    'videos' => [
-        ['src' => 'frontend_assets/media/work-1.mp4', 'poster' => 'frontend_assets/media/work-1.jpg'],
-        ['src' => 'frontend_assets/media/work-2.mp4', 'poster' => 'frontend_assets/media/work-2.jpg'],
-        ['src' => 'frontend_assets/media/work-3.mp4', 'poster' => 'frontend_assets/media/work-3.jpg'],
-        ['src' => 'frontend_assets/media/work-4.mp4', 'poster' => 'frontend_assets/media/work-4.jpg'],
+    'design' => [
+        // CMS: the first slider row's image.
+        'hero' => 'photos/p04',
+
+        // "Inside the shop". CMS: the about block's image1, image2; the third
+        // has no CMS field.
+        'shop' => ['photos/p18', 'photos/p08', 'photos/p17'],
+
+        // "Look sharp. Book now." No CMS field.
+        'closing' => 'photos/p03',
+
+        // Contact. CMS: the contact page section's image for the first.
+        'contact' => ['photos/p17', 'photos/p09', 'photos/p08'],
+
+        // The homepage's strip and the gallery page. The shop's own works
+        // (uploads) take the first places; the design's fill the rest.
+        'gallery_home' => ['photos/p11', 'photos/p02', 'photos/p15', 'photos/p12', 'photos/p16', 'photos/p10', 'photos/p05'],
+        'gallery_page' => ['photos/p11', 'photos/p02', 'photos/p15', 'photos/p05', 'photos/p12', 'photos/p16', 'photos/p18', 'photos/p10', 'photos/p06', 'photos/p08', 'photos/p03'],
+
+        // The four featured service cards. Matched to a service by its name,
+        // first match wins, each photo used once; a service matching none
+        // takes the next unused one from `spare`. CMS: the service's image.
+        'services' => [
+            'match' => [
+                'fade' => 'photos/p11',
+                'shave|towel|razor' => 'posters/v4',
+                'haircut|cut' => 'photos/p02',
+            ],
+            'spare' => ['photos/p10', 'photos/p12', 'photos/p15', 'photos/p16'],
+        ],
+
+        // "Watch the work". Not CMS: nothing in the dashboard manages video.
+        'videos' => [],
+
+        // The background music (off until somebody turns it on).
+        'music' => 'audio/shop-loop',
     ],
 
 ];

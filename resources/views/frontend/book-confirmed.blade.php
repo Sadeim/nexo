@@ -2,6 +2,7 @@
 @section('title', 'You\'re booked — '.$site->name())
 @section('minimal_chrome', true)
 @section('no_book_bar', true)
+@section('no_music', true)
 
 {{--
     Step five: the confirmation, at a signed URL (BookingPageController).

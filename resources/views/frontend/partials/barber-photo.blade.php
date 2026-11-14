@@ -29,13 +29,18 @@
         ->implode('');
 @endphp
 
-@if ($barber->photo_path)
-    <img src="{{ asset($barber->photo_path) }}"
-         alt="{{ $barber->name }}"
-         width="640" height="800"
-         @if (! empty($priority)) fetchpriority="high" @elseif (! $eager) loading="lazy" @endif
-         decoding="async"
-         class="h-full w-full object-cover {{ $classes }}">
+@php
+    // The design's portrait (photo_path set from the design) or the shop's
+    // own upload; a path to a file that is not there gets the stand-in.
+    $photo = \App\Support\SiteImage::fromStoredPath($barber->photo_path);
+@endphp
+
+@if ($photo)
+    @include('frontend.partials.picture', [
+        'image' => $photo, 'width' => 640, 'sizes' => $sizes ?? '(min-width: 860px) 25vw, 50vw',
+        'uploadWidths' => [320, 640], 'alt' => $barber->name, 'eager' => $eager, 'priority' => $priority ?? false,
+        'class' => 'h-full w-full object-cover '.$classes,
+    ])
 @else
     <div class="flex h-full w-full items-center justify-center bg-stripes {{ $classes }}"
          role="img" aria-label="{{ $barber->name }}">

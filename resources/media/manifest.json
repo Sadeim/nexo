@@ -1,0 +1,556 @@
+{
+    "assets": {
+        "audio/shop-loop": {
+            "type": "audio",
+            "path": "audio/shop-loop.mp3",
+            "v": "125f7fbb",
+            "bytes": 385085
+        },
+        "barbers/kate": {
+            "type": "image",
+            "width": 1087,
+            "height": 1446,
+            "files": {
+                "320": {
+                    "path": "barbers/kate-320.webp",
+                    "v": "2f4fd7f6",
+                    "bytes": 13210
+                },
+                "640": {
+                    "path": "barbers/kate-640.webp",
+                    "v": "1fe327bc",
+                    "bytes": 33862
+                },
+                "960": {
+                    "path": "barbers/kate-960.webp",
+                    "v": "f13674f9",
+                    "bytes": 57352
+                },
+                "1087": {
+                    "path": "barbers/kate-1087.webp",
+                    "v": "66f6f0d8",
+                    "bytes": 76652
+                }
+            }
+        },
+        "barbers/mehdi": {
+            "type": "image",
+            "width": 820,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "barbers/mehdi-320.webp",
+                    "v": "206eb226",
+                    "bytes": 6156
+                },
+                "640": {
+                    "path": "barbers/mehdi-640.webp",
+                    "v": "5b54056d",
+                    "bytes": 14840
+                },
+                "820": {
+                    "path": "barbers/mehdi-820.webp",
+                    "v": "ea70c280",
+                    "bytes": 22374
+                }
+            }
+        },
+        "photos/p01": {
+            "type": "image",
+            "width": 976,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p01-320.webp",
+                    "v": "7ca812bf",
+                    "bytes": 12242
+                },
+                "640": {
+                    "path": "photos/p01-640.webp",
+                    "v": "f68aa58e",
+                    "bytes": 32882
+                },
+                "960": {
+                    "path": "photos/p01-960.webp",
+                    "v": "0aa6e557",
+                    "bytes": 56902
+                },
+                "976": {
+                    "path": "photos/p01-976.webp",
+                    "v": "eb4edbed",
+                    "bytes": 67298
+                }
+            }
+        },
+        "photos/p02": {
+            "type": "image",
+            "width": 932,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p02-320.webp",
+                    "v": "85a6f23f",
+                    "bytes": 12848
+                },
+                "640": {
+                    "path": "photos/p02-640.webp",
+                    "v": "e372b2e4",
+                    "bytes": 33688
+                },
+                "932": {
+                    "path": "photos/p02-932.webp",
+                    "v": "15fa359e",
+                    "bytes": 64020
+                }
+            }
+        },
+        "photos/p03": {
+            "type": "image",
+            "width": 1070,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p03-320.webp",
+                    "v": "9205e50c",
+                    "bytes": 19094
+                },
+                "640": {
+                    "path": "photos/p03-640.webp",
+                    "v": "2ea9181f",
+                    "bytes": 46910
+                },
+                "960": {
+                    "path": "photos/p03-960.webp",
+                    "v": "0a8308dc",
+                    "bytes": 73482
+                },
+                "1070": {
+                    "path": "photos/p03-1070.webp",
+                    "v": "e448237f",
+                    "bytes": 90484
+                }
+            }
+        },
+        "photos/p04": {
+            "type": "image",
+            "width": 1070,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p04-320.webp",
+                    "v": "181a0af3",
+                    "bytes": 14334
+                },
+                "640": {
+                    "path": "photos/p04-640.webp",
+                    "v": "84934825",
+                    "bytes": 33682
+                },
+                "960": {
+                    "path": "photos/p04-960.webp",
+                    "v": "039586a1",
+                    "bytes": 54450
+                },
+                "1070": {
+                    "path": "photos/p04-1070.webp",
+                    "v": "ec890658",
+                    "bytes": 68364
+                }
+            }
+        },
+        "photos/p05": {
+            "type": "image",
+            "width": 1080,
+            "height": 1215,
+            "files": {
+                "320": {
+                    "path": "photos/p05-320.webp",
+                    "v": "95386333",
+                    "bytes": 10854
+                },
+                "640": {
+                    "path": "photos/p05-640.webp",
+                    "v": "d4342aa4",
+                    "bytes": 25160
+                },
+                "960": {
+                    "path": "photos/p05-960.webp",
+                    "v": "d7d944ca",
+                    "bytes": 41120
+                },
+                "1080": {
+                    "path": "photos/p05-1080.webp",
+                    "v": "d40617e0",
+                    "bytes": 55406
+                }
+            }
+        },
+        "photos/p06": {
+            "type": "image",
+            "width": 1070,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p06-320.webp",
+                    "v": "515f2da8",
+                    "bytes": 12498
+                },
+                "640": {
+                    "path": "photos/p06-640.webp",
+                    "v": "67186480",
+                    "bytes": 29502
+                },
+                "960": {
+                    "path": "photos/p06-960.webp",
+                    "v": "2fa176ee",
+                    "bytes": 47602
+                },
+                "1070": {
+                    "path": "photos/p06-1070.webp",
+                    "v": "0bc9e719",
+                    "bytes": 58024
+                }
+            }
+        },
+        "photos/p07": {
+            "type": "image",
+            "width": 1070,
+            "height": 1600,
+            "files": {
+                "320": {
+                    "path": "photos/p07-320.webp",
+                    "v": "153b6641",
+                    "bytes": 12902
+                },
+                "640": {
+                    "path": "photos/p07-640.webp",
+                    "v": "7460134f",
+                    "bytes": 30236
+                },
+                "960": {
+                    "path": "photos/p07-960.webp",
+                    "v": "03dd3284",
+                    "bytes": 46892
+                },
+                "1070": {
+                    "path": "photos/p07-1070.webp",
+                    "v": "a0d67390",
+                    "bytes": 57150
+                }
+            }
+        },
+        "photos/p08": {
+            "type": "image",
+            "width": 1616,
+            "height": 1080,
+            "files": {
+                "320": {
+                    "path": "photos/p08-320.webp",
+                    "v": "e2a8d089",
+                    "bytes": 7436
+                },
+                "640": {
+                    "path": "photos/p08-640.webp",
+                    "v": "988f3dc0",
+                    "bytes": 20146
+                },
+                "960": {
+                    "path": "photos/p08-960.webp",
+                    "v": "dd86442a",
+                    "bytes": 35100
+                },
+                "1280": {
+                    "path": "photos/p08-1280.webp",
+                    "v": "18fe9004",
+                    "bytes": 50548
+                },
+                "1600": {
+                    "path": "photos/p08-1600.webp",
+                    "v": "8d5385db",
+                    "bytes": 67102
+                }
+            }
+        },
+        "photos/p09": {
+            "type": "image",
+            "width": 768,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "photos/p09-320.webp",
+                    "v": "d5f8f832",
+                    "bytes": 28412
+                },
+                "640": {
+                    "path": "photos/p09-640.webp",
+                    "v": "930b11a6",
+                    "bytes": 77912
+                },
+                "768": {
+                    "path": "photos/p09-768.webp",
+                    "v": "1752a4dd",
+                    "bytes": 114454
+                }
+            }
+        },
+        "photos/p10": {
+            "type": "image",
+            "width": 768,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "photos/p10-320.webp",
+                    "v": "717f86f0",
+                    "bytes": 14472
+                },
+                "640": {
+                    "path": "photos/p10-640.webp",
+                    "v": "f4674f1b",
+                    "bytes": 36846
+                },
+                "768": {
+                    "path": "photos/p10-768.webp",
+                    "v": "ece17140",
+                    "bytes": 52082
+                }
+            }
+        },
+        "photos/p11": {
+            "type": "image",
+            "width": 768,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "photos/p11-320.webp",
+                    "v": "8415a1ff",
+                    "bytes": 15006
+                },
+                "640": {
+                    "path": "photos/p11-640.webp",
+                    "v": "a763cfe5",
+                    "bytes": 36588
+                },
+                "768": {
+                    "path": "photos/p11-768.webp",
+                    "v": "136705eb",
+                    "bytes": 50020
+                }
+            }
+        },
+        "photos/p12": {
+            "type": "image",
+            "width": 768,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "photos/p12-320.webp",
+                    "v": "db56cf5d",
+                    "bytes": 16032
+                },
+                "640": {
+                    "path": "photos/p12-640.webp",
+                    "v": "ac9fb827",
+                    "bytes": 39628
+                },
+                "768": {
+                    "path": "photos/p12-768.webp",
+                    "v": "86f90cb1",
+                    "bytes": 56386
+                }
+            }
+        },
+        "photos/p15": {
+            "type": "image",
+            "width": 768,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "photos/p15-320.webp",
+                    "v": "dfc0bb8f",
+                    "bytes": 14288
+                },
+                "640": {
+                    "path": "photos/p15-640.webp",
+                    "v": "2c33ff0b",
+                    "bytes": 33342
+                },
+                "768": {
+                    "path": "photos/p15-768.webp",
+                    "v": "e2cb80be",
+                    "bytes": 48718
+                }
+            }
+        },
+        "photos/p16": {
+            "type": "image",
+            "width": 768,
+            "height": 1024,
+            "files": {
+                "320": {
+                    "path": "photos/p16-320.webp",
+                    "v": "e0315f90",
+                    "bytes": 15694
+                },
+                "640": {
+                    "path": "photos/p16-640.webp",
+                    "v": "43887076",
+                    "bytes": 36422
+                },
+                "768": {
+                    "path": "photos/p16-768.webp",
+                    "v": "da2ad573",
+                    "bytes": 52384
+                }
+            }
+        },
+        "photos/p17": {
+            "type": "image",
+            "width": 768,
+            "height": 512,
+            "files": {
+                "320": {
+                    "path": "photos/p17-320.webp",
+                    "v": "fa33d00d",
+                    "bytes": 14742
+                },
+                "640": {
+                    "path": "photos/p17-640.webp",
+                    "v": "3637d957",
+                    "bytes": 44822
+                },
+                "768": {
+                    "path": "photos/p17-768.webp",
+                    "v": "b238103b",
+                    "bytes": 71530
+                }
+            }
+        },
+        "photos/p18": {
+            "type": "image",
+            "width": 1024,
+            "height": 768,
+            "files": {
+                "320": {
+                    "path": "photos/p18-320.webp",
+                    "v": "042d030a",
+                    "bytes": 8578
+                },
+                "640": {
+                    "path": "photos/p18-640.webp",
+                    "v": "637bdbfe",
+                    "bytes": 23108
+                },
+                "960": {
+                    "path": "photos/p18-960.webp",
+                    "v": "17ac3a6d",
+                    "bytes": 38446
+                },
+                "1024": {
+                    "path": "photos/p18-1024.webp",
+                    "v": "178d0456",
+                    "bytes": 49514
+                }
+            }
+        },
+        "photos/p19": {
+            "type": "image",
+            "width": 1303,
+            "height": 1165,
+            "files": {
+                "320": {
+                    "path": "photos/p19-320.webp",
+                    "v": "7055240a",
+                    "bytes": 12500
+                },
+                "640": {
+                    "path": "photos/p19-640.webp",
+                    "v": "1d628103",
+                    "bytes": 36342
+                },
+                "960": {
+                    "path": "photos/p19-960.webp",
+                    "v": "c6e12b20",
+                    "bytes": 62252
+                },
+                "1280": {
+                    "path": "photos/p19-1280.webp",
+                    "v": "0942a498",
+                    "bytes": 86560
+                },
+                "1303": {
+                    "path": "photos/p19-1303.webp",
+                    "v": "37824c7a",
+                    "bytes": 101182
+                }
+            }
+        },
+        "posters/v1": {
+            "type": "image",
+            "width": 464,
+            "height": 832,
+            "files": {
+                "320": {
+                    "path": "posters/v1-320.webp",
+                    "v": "6f49f6c1",
+                    "bytes": 9782
+                },
+                "464": {
+                    "path": "posters/v1-464.webp",
+                    "v": "3e82196c",
+                    "bytes": 17024
+                }
+            }
+        },
+        "posters/v2": {
+            "type": "image",
+            "width": 464,
+            "height": 832,
+            "files": {
+                "320": {
+                    "path": "posters/v2-320.webp",
+                    "v": "457ded73",
+                    "bytes": 10122
+                },
+                "464": {
+                    "path": "posters/v2-464.webp",
+                    "v": "2f04856d",
+                    "bytes": 17536
+                }
+            }
+        },
+        "posters/v3": {
+            "type": "image",
+            "width": 464,
+            "height": 832,
+            "files": {
+                "320": {
+                    "path": "posters/v3-320.webp",
+                    "v": "1746b194",
+                    "bytes": 10216
+                },
+                "464": {
+                    "path": "posters/v3-464.webp",
+                    "v": "88a24648",
+                    "bytes": 18706
+                }
+            }
+        },
+        "posters/v4": {
+            "type": "image",
+            "width": 464,
+            "height": 832,
+            "files": {
+                "320": {
+                    "path": "posters/v4-320.webp",
+                    "v": "25330e01",
+                    "bytes": 14754
+                },
+                "464": {
+                    "path": "posters/v4-464.webp",
+                    "v": "fbd72c25",
+                    "bytes": 25444
+                }
+            }
+        }
+    }
+}
