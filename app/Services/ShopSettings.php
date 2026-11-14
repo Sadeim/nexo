@@ -378,6 +378,66 @@ class ShopSettings
     }
 
     /**
+     * The week as a form wants it: 'HH:MM' strings, keyed 0–6.
+     *
+     * Beside week() rather than in a view, because the form that writes these
+     * rows and the service that reads them have to agree on the format. The
+     * value that comes out of here is exactly the value saveWeek() takes back.
+     *
+     * @return array<int, array{closed:bool, from:?string, to:?string}>
+     */
+    public function weekForForm(): array
+    {
+        $rows = [];
+
+        foreach ($this->week() as $index => $day) {
+            $rows[$index] = [
+                'closed' => (bool) $day['closed'],
+                'from' => $day['closed'] ? null : $this->toInput($day['open']),
+                'to' => $day['closed'] ? null : $this->toInput($day['close']),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Write the shop's weekly hours.
+     *
+     * Keyed by weekday index, each either null (closed) or ['HH:MM','HH:MM'].
+     * Rows are matched on the day NAME because that is what the column holds
+     * and what the theme's own admin screen has always written — so the two
+     * screens edit the same seven rows rather than growing a second set.
+     *
+     * about_id is left alone: the migration made it nullable precisely so
+     * these rows can exist without belonging to a CMS "about" block, and a
+     * row that already carries one keeps it.
+     *
+     * @param  array<int, array{0:string,1:string}|null>  $week
+     */
+    public function saveWeek(array $week): void
+    {
+        foreach ($week as $index => $hours) {
+            if (! isset(self::WEEKDAY_NAMES[$index])) {
+                continue;
+            }
+
+            $name = self::WEEKDAY_NAMES[$index];
+
+            $row = OpeningHour::whereRaw('LOWER(TRIM(day)) = ?', [strtolower($name)])->first()
+                ?? new OpeningHour(['day' => $name]);
+
+            $row->fill($hours === null
+                ? ['from' => null, 'to' => null, 'is_closed' => true]
+                : ['from' => $hours[0], 'to' => $hours[1], 'is_closed' => false]);
+
+            $row->save();
+        }
+
+        self::forget();
+    }
+
+    /**
      * Drop the cache.
      *
      * Called from the model events registered in AppServiceProvider, so it
@@ -434,6 +494,16 @@ class ShopSettings
         }
 
         return $hours * 60 + $minutes;
+    }
+
+    /** Minutes to 'HH:MM', which is what <input type="time"> speaks. */
+    private function toInput(?int $minutes): ?string
+    {
+        if ($minutes === null) {
+            return null;
+        }
+
+        return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
     }
 
     private function toClock(?int $minutes): ?string

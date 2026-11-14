@@ -129,6 +129,14 @@ a { color: inherit; }
 .p-badge-completed { color: var(--muted); }
 .p-badge-cancelled { color: #E08A80; }
 
+/* Not a status — who chose the barber. Reads as a note, not an alarm. */
+.p-badge-assigned {
+    color: var(--muted);
+    border-color: var(--muted-dim);
+    text-transform: none;
+    letter-spacing: 0.02em;
+}
+
 /*
  * The manager badge. Ivory rather than a status colour: it is not a state a
  * booking is in, it is who is reading the page.
@@ -527,17 +535,19 @@ body.is-plain .p-update {
 .p-tabbar a.on { color: var(--ivory); }
 
 /*
- * A manager's bar has five destinations instead of four, and "All Bookings"
- * is twice the length of every other label. Without this it wraps to two
- * lines while its neighbours stay on one, and the row reads as broken rather
- * than full. Smaller type and no letter-spacing buy the width back.
+ * A manager's bar has six destinations instead of four. At 375px that is
+ * about 62px each, which no label survives at the ordinary size — so the type
+ * shrinks, the letter-spacing goes, and the one label that could not fit
+ * either way ("All Bookings") reads "Shop" on a phone. See tabbar.blade.php.
  */
-.p-tabbar.is-five a {
+.p-tabbar.is-six a {
     font-size: 9px;
     letter-spacing: 0.01em;
     white-space: nowrap;
     gap: 2px;
 }
+
+.p-tabbar.is-six svg { width: 20px; height: 20px; }
 .p-tabbar svg { width: 22px; height: 22px; fill: currentColor; }
 
 /* ---------- profile ---------- */
@@ -880,3 +890,266 @@ body.is-plain .p-update {
 
 /* The block heading is the table's heading; the first row needs no rule. */
 .v-desktop .p-group .d-table tr:first-child td { border-top: 0; }
+
+/* ---------- hours & settings ---------- */
+
+/*
+ * The line at the top of a barber's Today: the hours they actually work.
+ * Quiet when they are in, and quiet when they are not — "Off today" is
+ * information, not a warning.
+ */
+.p-hoursline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border: 1px solid var(--evergreen-line);
+    border-left: 3px solid var(--ivory);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.p-hoursline strong { color: var(--ivory); font-weight: 600; }
+.p-hoursline.is-off { border-left-color: var(--muted-dim); }
+
+.p-hoursline-edit {
+    flex: none;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--evergreen-line);
+}
+
+.p-hint {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 4px 0 14px;
+}
+
+.p-unit { text-transform: none; letter-spacing: 0; }
+
+/* A warning that is not an error: nothing failed, something needs a phone
+   call. Amber rather than the red used for a refused form. */
+.p-warn {
+    background: rgba(232, 197, 106, 0.12);
+    border: 1px solid #E8C56A;
+    color: #F2E2BB;
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    font-size: 14px;
+    margin-bottom: 16px;
+}
+
+.p-warn strong { display: block; margin-bottom: 4px; color: #FBF0D4; }
+
+.p-warn-list {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
+
+.p-warn-list li { margin-bottom: 2px; }
+
+/* One weekday, in the weekly grid. */
+.p-hrow {
+    border-top: 1px solid var(--evergreen-line);
+    padding: 12px 0;
+}
+
+.p-hrow:first-of-type { border-top: 0; }
+
+.p-hrow-day {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.p-hrow-shop {
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--muted-dim);
+    white-space: nowrap;
+}
+
+.p-hrow-times { display: flex; gap: 10px; }
+.p-hrow-times > div { flex: 1; min-width: 0; }
+
+.p-hrow-mode { margin-bottom: 8px; }
+.p-hrow-mode .p-label { display: none; }
+
+/* Hidden by portal.js on the rows whose mode ignores them. Nothing depends
+   on it: without JavaScript the boxes simply stay visible. */
+.p-hrow-times[hidden] { display: none; }
+
+.p-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.p-check input { width: 18px; height: 18px; accent-color: var(--crimson); }
+
+.p-linkbtn {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--evergreen-line);
+    cursor: pointer;
+}
+
+.p-linkbtn:active { color: var(--ivory); }
+
+/*
+ * The fortnight.
+ *
+ * Each day is a label wrapping a radio input, so tapping one selects it in
+ * the form below with no JavaScript at all.
+ *
+ * The radio stays VISIBLE, as a dot under the date. :has() draws the nicer
+ * whole-chip highlight, but a browser without it would otherwise leave a
+ * hidden radio and no way to see which day was picked — and "which day am I
+ * about to mark off" is not a question to leave to a CSS feature query.
+ */
+.p-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 10px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.p-strip::-webkit-scrollbar { display: none; }
+
+.p-day {
+    flex: none;
+    width: 58px;
+    text-align: center;
+    border: 1px solid var(--evergreen-line);
+    border-radius: var(--radius);
+    padding: 8px 4px;
+    cursor: pointer;
+    position: relative;
+}
+
+.p-day input {
+    width: 16px;
+    height: 16px;
+    margin: 4px 0 0;
+    accent-color: var(--crimson);
+}
+
+.p-day-dow {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-dim);
+}
+
+.p-day-num {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 1.1;
+}
+
+.p-day-tag {
+    display: block;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-dim);
+    margin-top: 2px;
+}
+
+.p-day.is-off .p-day-num,
+.p-day.is-shut .p-day-num { color: var(--muted-dim); }
+.p-day.is-custom { border-color: #E8C56A; }
+.p-day.is-off { border-style: dashed; }
+.p-day.is-shut { background: rgba(0, 0, 0, 0.15); }
+
+.p-day:has(input:checked) {
+    border-color: var(--ivory);
+    background: rgba(248, 237, 210, 0.08);
+}
+
+.p-day:has(input:focus-visible) { outline: 2px solid var(--ivory); outline-offset: 2px; }
+
+/* What is already set, and who set it. */
+.p-setlist { list-style: none; margin: 10px 0 18px; padding: 0; }
+
+.p-setlist li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    border-top: 1px solid var(--evergreen-line);
+    padding: 9px 0;
+    font-size: 14px;
+}
+
+.p-setlist-when { flex: none; width: 64px; color: var(--muted); }
+.p-setlist-what { flex: 1; min-width: 0; }
+.p-setlist-note { display: block; font-size: 12px; color: var(--muted-dim); }
+.p-setlist-by { flex: none; font-size: 11px; color: var(--muted-dim); text-align: right; }
+
+/* Handing an unassigned booking to a barber, from All Bookings. */
+.p-assign { margin-top: 12px; }
+.p-assign-row { display: flex; gap: 8px; }
+.p-assign-row .p-input { flex: 1; min-width: 0; }
+
+.p-btn-inline {
+    width: auto;
+    flex: none;
+    font-size: 15px;
+    padding: 0 18px;
+    letter-spacing: 0.04em;
+}
+
+.p-group-ident { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.p-group-meta { display: flex; align-items: baseline; gap: 12px; flex: none; }
+
+.p-group-hours {
+    font-size: 12px;
+    color: var(--muted-dim);
+    white-space: nowrap;
+}
+
+.p-backlink { margin-bottom: 14px; font-size: 13px; }
+.p-backlink a { color: var(--muted); text-decoration: none; }
+
+/* The desk has room to put a weekday's three parts on one line. */
+.v-desktop .p-hrow {
+    display: grid;
+    grid-template-columns: 220px 200px 1fr;
+    align-items: end;
+    gap: 16px;
+}
+
+.v-desktop .p-hrow-day { margin-bottom: 0; display: block; }
+.v-desktop .p-hrow-shop { display: block; white-space: normal; }
+.v-desktop .p-hrow-mode { margin-bottom: 0; }
+.v-desktop .p-hrow-times { max-width: 320px; }
+.v-desktop .p-check { margin-top: 0; }
+.v-desktop .p-hours { max-width: 820px; }
+.v-desktop .p-warn { max-width: 820px; }
+.v-desktop .p-strip { max-width: 820px; flex-wrap: wrap; overflow: visible; }
+.v-desktop .p-setlist { max-width: 820px; }
+.v-desktop .p-assign-row { max-width: 420px; }

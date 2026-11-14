@@ -25,7 +25,7 @@
     </header>
 
     <main class="p-main">
-        @includeWhen(session('portal_status'), 'portal.partials.flash')
+        @include('portal.partials.flash')
         @yield('content')
     </main>
 

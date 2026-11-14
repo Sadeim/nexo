@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Portal\AuthController;
 use App\Http\Controllers\Portal\PortalController;
+use App\Http\Controllers\Portal\ScheduleController;
 use App\Http\Controllers\Portal\ShortLinkController;
 use App\Support\Portal;
 use Illuminate\Support\Facades\Route;
@@ -20,8 +21,11 @@ use Illuminate\Support\Facades\Route;
 | The route group hands each mount a `portal_layout` attribute, which is all
 | the views need to pick their chrome — see App\Support\Portal.
 |
-| Read-only in this phase: no route changes a booking — the one POST that
-| changes anything changes the signed-in barber's own password.
+| Not read-only any more. A barber writes their own hours; a manager writes
+| the shop's settings, anyone's hours, and which barber takes an unassigned
+| booking. Every one of those goes through App\Services\ScheduleWriter, which
+| asks App\Policies\SchedulePolicy — so the middleware below is the first
+| gate on a URL and never the only one.
 */
 
 $screens = function (string $variant) {
@@ -80,9 +84,50 @@ $screens = function (string $variant) {
              * it. Mounted in both versions like everything else, so the
              * desk and the phone cannot drift apart.
              */
+            /*
+             * My hours.
+             *
+             * The two POSTs are declared BEFORE the parameterised GET, and
+             * the parameter is numbers only: otherwise /me/hours/weekly
+             * resolves as "the barber whose id is 'weekly'" and 404s on a URL
+             * the forms themselves post to.
+             *
+             * The id is a manager's way in — "Set hours" for someone else —
+             * and nothing more. A barber who puts a colleague's number in it
+             * gets a 403 from the one place that decides (see
+             * ScheduleController::subject), in either mount, by any route.
+             */
+            Route::post('hours/weekly', [ScheduleController::class, 'saveWeekly'])->name('hours.weekly');
+            Route::post('hours/day', [ScheduleController::class, 'saveDay'])->name('hours.day');
+            Route::get('hours/{employee?}', [ScheduleController::class, 'hours'])
+                ->whereNumber('employee')
+                ->name('hours');
+
             Route::get('team', [PortalController::class, 'team'])
                 ->middleware('employee.manager')
                 ->name('team');
+
+            /*
+             * The shop itself — its opening hours, the booking dials and the
+             * holiday list — plus handing an unassigned booking to a barber.
+             *
+             * Manager only, gated in front of the routes rather than inside
+             * the controller, exactly as All Bookings is. ScheduleWriter asks
+             * the policy again on every write, so the gate here is the first
+             * answer and not the only one.
+             */
+            Route::middleware('employee.manager')->group(function () {
+                Route::get('settings', [ScheduleController::class, 'settings'])->name('settings');
+                Route::post('settings', [ScheduleController::class, 'saveSettings'])->name('settings.save');
+                Route::post('settings/closures', [ScheduleController::class, 'addClosure'])->name('closures.store');
+                Route::delete('settings/closures/{closure}', [ScheduleController::class, 'removeClosure'])
+                    ->whereNumber('closure')
+                    ->name('closures.destroy');
+
+                Route::post('bookings/{booking}/assign', [ScheduleController::class, 'assign'])
+                    ->whereNumber('booking')
+                    ->name('bookings.assign');
+            });
 
             /*
              * Changing a password. There is no screen of its own: the form

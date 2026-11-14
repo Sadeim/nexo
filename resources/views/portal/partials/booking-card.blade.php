@@ -27,6 +27,14 @@
             <div style="margin-top:6px">
                 <span class="p-badge p-badge-{{ $status }}">{{ $status }}</span>
             </div>
+            {{-- The shop gave this one out; the customer did not ask for the
+                 barber. Worth saying, because it is the only booking on the
+                 screen a barber did not already know about. --}}
+            @if ($booking->assignedByManager())
+                <div style="margin-top:4px">
+                    <span class="p-badge p-badge-assigned">Assigned by manager</span>
+                </div>
+            @endif
         </div>
     </div>
 </article>

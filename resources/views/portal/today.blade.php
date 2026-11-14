@@ -18,6 +18,24 @@
 @endsection
 
 @section('content')
+
+    {{-- The barber's own hours, before anything else on the screen.
+         A barber opening this at 7 AM wants to know what time they start
+         before they want to know who is in the chair at eleven. --}}
+    <div class="p-hoursline @if (! $myHours) is-off @endif">
+        @if (! $shopOpen)
+            <strong>Shop closed today.</strong>
+            @if ($closure?->note)
+                {{ $closure->note }}
+            @endif
+        @elseif ($myHours)
+            <strong>{{ $myHours }}</strong>
+        @else
+            <strong>Off today.</strong>
+        @endif
+        <a class="p-hoursline-edit" href="{{ $portalRoute('hours') }}">My hours</a>
+    </div>
+
     @if ($portalIsDesktop)
 
         {{-- A timeline down the whole working day. The empty slots are the

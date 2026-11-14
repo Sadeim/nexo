@@ -122,6 +122,28 @@ class Booking extends Model
     public const STATUS_CANCELLED = 'cancelled';
 
     /**
+     * Who chose this barber.
+     *
+     * The column answers a question barber_id never could: a booking naming
+     * Omar is either a customer who asked for Omar or a manager who handed
+     * Omar a walk-up an hour later, and only the second is news to Omar.
+     *
+     * Deliberately absent from $fillable. 'customer' is stamped by
+     * BookingObserver when a booking is created already naming a barber;
+     * 'manager' is written by App\Services\ScheduleWriter and nothing else.
+     * No request can set it.
+     */
+    public const ASSIGNED_BY_CUSTOMER = 'customer';
+
+    public const ASSIGNED_BY_MANAGER = 'manager';
+
+    /** Worth a badge on the barber's own screens; the other case is not. */
+    public function assignedByManager(): bool
+    {
+        return $this->assigned_by === self::ASSIGNED_BY_MANAGER;
+    }
+
+    /**
      * The value behind the unique index that stops one barber being booked
      * twice at the same time. Written only by BookingObserver, and absent
      * from $fillable so no request can set it.

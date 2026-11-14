@@ -483,8 +483,16 @@ class PortalManagerTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('All Bookings', $managerBody);
+        /*
+         * Asserted on the URL, not the words. Six tabs across a phone leave
+         * about sixty pixels each, so the mobile tab reads "Shop" while the
+         * sidebar still says "All Bookings" — the screen's own heading says
+         * All Bookings either way. The link is the contract; the label is how
+         * much room there is.
+         */
         $this->assertStringContainsString(route($p.'team'), $managerBody);
+        $this->assertStringContainsString(route($p.'settings'), $managerBody);
+        $this->assertStringContainsString($p === 'work.' ? 'All Bookings' : 'Shop', $managerBody);
 
         $barberBody = $this->actingAs($this->adam, 'employee')
             ->get(route($p.'today'))
@@ -493,6 +501,7 @@ class PortalManagerTest extends TestCase
 
         $this->assertStringNotContainsString('All Bookings', $barberBody);
         $this->assertStringNotContainsString(route($p.'team'), $barberBody);
+        $this->assertStringNotContainsString(route($p.'settings'), $barberBody);
     }
 
     #[DataProvider('portals')]
@@ -507,12 +516,27 @@ class PortalManagerTest extends TestCase
         }
     }
 
-    // ---------- still read-only ----------
+    // ---------- what this screen is allowed to write ----------
 
+    /**
+     * All Bookings is no longer read-only: a manager hands out unassigned
+     * work from it. So the assertion is no longer "nothing posts" — it is
+     * "nothing posts EXCEPT the things it is supposed to".
+     *
+     * Written as an allow-list rather than a search for the actions it must
+     * not have, because the failure worth catching is a screen that grows a
+     * write nobody designed: a cancel button, a delete, an edit. Those arrive
+     * as a form action this list does not know, and this test fails naming it.
+     */
     #[DataProvider('portals')]
-    public function test_all_bookings_is_read_only(string $p): void
+    public function test_all_bookings_writes_only_what_it_is_meant_to(string $p): void
     {
         $this->aNormalDay();
+
+        // Published, so the unassigned booking actually has somebody to be
+        // offered to — an unpublished roster hides the form entirely and
+        // would make this test pass by showing nothing.
+        $this->adam->update(['public_profile' => true]);
 
         $body = $this->actingAs($this->boss, 'employee')
             ->get(route($p.'team'))
@@ -521,11 +545,23 @@ class PortalManagerTest extends TestCase
 
         preg_match_all('/<form[^>]*method="POST"[^>]*action="([^"]*)"/i', $body, $matches);
 
-        $actions = array_values(array_unique(array_diff($matches[1], [route($p.'logout')])));
+        $unassigned = Booking::unassigned()->firstOrFail();
 
-        $this->assertSame([], $actions, 'All Bookings posts somewhere other than logout: '.implode(', ', $actions));
+        $allowed = [
+            route($p.'logout'),
+            route($p.'bookings.assign', ['booking' => $unassigned->id]),
+        ];
 
-        foreach (['Assign', 'Cancel booking', 'Mark complete'] as $action) {
+        $unexpected = array_values(array_unique(array_diff($matches[1], $allowed)));
+
+        $this->assertSame([], $unexpected,
+            'All Bookings grew a write nobody designed: '.implode(', ', $unexpected));
+
+        // The assign form is there, and so is the way into a barber's hours.
+        $this->assertStringContainsString('Assign to', $body);
+        $this->assertStringContainsString(route($p.'hours', ['employee' => $this->adam->id]), $body);
+
+        foreach (['Cancel booking', 'Mark complete', 'Delete'] as $action) {
             $this->assertStringNotContainsString($action, $body);
         }
     }

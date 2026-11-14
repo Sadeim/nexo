@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\BarberUnavailableException;
 use App\Exceptions\SlotUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Booking\CreateBookingRequest;
 use App\Models\Booking;
-use App\Services\BookingSlotService;
+use App\Services\ScheduleWriter;
 use App\Traits\SaveImageTrait;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
@@ -55,14 +55,20 @@ class BookingController extends Controller
     /**
      * Assign (or clear) the barber on an existing booking.
      *
-     * Goes through the same guarded path as a customer booking: the write sets
-     * barber_id, the observer recomputes slot_key, and the unique index
-     * refuses a barber who is already taken at that time.
+     * The write itself is App\Services\ScheduleWriter's, which is also what
+     * the portal's "Assign to" posts to. One path, so both surfaces take the
+     * same lock, honour the same roster and stamp the same assigned_by — the
+     * alternative was two assignment implementations that happened to agree
+     * until one of them learnt something the other did not.
      *
-     * Capacity is deliberately NOT re-checked. This booking already occupies a
-     * chair — counting it against the limit would read as "full" and block
-     * every reassignment. Only the per-barber half can be violated here, and
-     * that half is the one the database enforces.
+     * What the writer guarantees, and this controller therefore no longer
+     * repeats: the same named lock a customer booking takes, the unique index
+     * on slot_key for the per-barber half, and a refusal when the chosen
+     * barber is not actually working at that time.
+     *
+     * Capacity is deliberately NOT re-checked. This booking already occupies
+     * a chair — counting it against the limit would read as "full" and block
+     * every reassignment.
      */
     public function assignBarber(Request $request, $id)
     {
@@ -74,21 +80,18 @@ class BookingController extends Controller
 
         $booking  = Booking::findOrFail($id);
         $barberId = ($data['barber_id'] ?? null) !== null ? (int) $data['barber_id'] : null;
-        $slots    = app(BookingSlotService::class);
 
         try {
-            // Same named lock as a customer booking, keyed on this booking's
-            // own slot — so assigning from the dashboard queues behind a
-            // customer booking the same time rather than racing it.
-            $slots->withSlotLock(
-                $booking->date->toDateString(),
-                (string) $booking->time,
-                fn () => DB::transaction(function () use ($slots, $booking, $barberId) {
-                    $slots->guardSlotUniqueness(
-                        fn () => $booking->update(['barber_id' => $barberId])
-                    );
-                })
+            app(ScheduleWriter::class)->assignBooking(
+                $booking,
+                $barberId,
+                auth('admin')->user()
             );
+        } catch (BarberUnavailableException $e) {
+            // Not a collision — that barber is off, or not published. The
+            // manager needs the real reason: "already booked" would send them
+            // looking for an appointment that is not there.
+            return $this->response_api(422, $e->getMessage());
         } catch (SlotUnavailableException $e) {
             // The row is untouched: the collision rolled the transaction back.
             return $this->response_api(422, 'Barber already booked at this time');

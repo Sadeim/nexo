@@ -23,4 +23,22 @@ class BookingObserver
     {
         $booking->slot_key = $booking->resolveSlotKey();
     }
+
+    /**
+     * A booking that arrives already naming a barber was the customer's
+     * choice — that is the only way the public form produces one.
+     *
+     * Here rather than in the booking controller because the controller,
+     * its validation and its routes are not to be touched, and because this
+     * is a fact about the row rather than about the form: whoever creates a
+     * booking with a barber on it is recording a request for that barber.
+     * The shop handing one out later is an UPDATE, and
+     * App\Services\ScheduleWriter stamps that as 'manager'.
+     */
+    public function creating(Booking $booking): void
+    {
+        if ($booking->barber_id !== null && $booking->assigned_by === null) {
+            $booking->assigned_by = Booking::ASSIGNED_BY_CUSTOMER;
+        }
+    }
 }

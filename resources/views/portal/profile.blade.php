@@ -28,14 +28,23 @@
                 </div>
             @endif
 
+            {{-- A barber's own hours live here: the same editor, filled by
+                 the same ScheduleBoard::editorFor(), that a manager opens for
+                 somebody else from All Bookings. One form, two ways in. --}}
+            @include('portal.partials.hours-editor')
+
             <div class="p-section-title">Change password</div>
 
             {{-- The only place a password is changed. There used to be a
                  screen of its own, reached by a link from here and forced on
                  a barber before they could see anything else; both are gone.
                  One form, in the one place somebody goes looking for it. --}}
-            @if ($errors->any())
-                <div class="p-error">{{ $errors->first() }}</div>
+            {{-- Only this form's own errors. The hours editor above renders
+                 the ones belonging to it, and a password box turning red
+                 because Tuesday finishes before it starts would be the kind
+                 of small lie that costs an afternoon. --}}
+            @if ($errors->has('current_password') || $errors->has('password'))
+                <div class="p-error">{{ $errors->first('current_password') ?: $errors->first('password') }}</div>
             @endif
 
             <form method="POST" action="{{ $portalRoute('password.update') }}">

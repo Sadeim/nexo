@@ -28,14 +28,19 @@
             @endif
 
             <nav class="d-nav">
-                {{-- All Bookings only for a manager: it is the one screen
-                     that reads beyond the signed-in barber's own work, and
-                     the route refuses anyone else anyway. --}}
+                {{-- All Bookings and Settings only for a manager: they read
+                     and write beyond the signed-in barber's own work, and
+                     their routes refuse anyone else anyway.
+
+                     My hours is not a nav entry in either chrome: it is a
+                     section of Profile, reached from there and from the hours
+                     line at the top of Today. Two ways in, no third tab. --}}
                 @foreach (array_filter([
                     'today' => 'Today',
                     'bookings' => 'Bookings',
                     'team' => $portalIsManager ? 'All Bookings' : null,
                     'earnings' => 'Earnings',
+                    'settings' => $portalIsManager ? 'Settings' : null,
                     'profile' => 'Profile',
                 ]) as $screen => $label)
                     <a href="{{ $portalRoute($screen) }}"
@@ -69,7 +74,7 @@
             </header>
 
             <main class="d-main">
-                @includeWhen(session('portal_status'), 'portal.partials.flash')
+                @include('portal.partials.flash')
                 @yield('content')
             </main>
         </div>

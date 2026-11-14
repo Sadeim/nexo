@@ -19,5 +19,11 @@
     @if (! empty($showBarber))
         <td>{{ $booking->barber->name ?? 'Unassigned' }}</td>
     @endif
-    <td><span class="p-badge p-badge-{{ $status }}">{{ $status }}</span></td>
+    <td>
+        <span class="p-badge p-badge-{{ $status }}">{{ $status }}</span>
+        {{-- See booking-card: the shop chose the barber, not the customer. --}}
+        @if ($booking->assignedByManager())
+            <span class="p-badge p-badge-assigned">Assigned by manager</span>
+        @endif
+    </td>
 </tr>

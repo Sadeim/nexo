@@ -1,6 +1,8 @@
 /*
- * Portal shell behaviour. Deliberately tiny — the portal is server-rendered
- * and read-only in this phase, so there is no state here to get out of sync.
+ * Portal shell behaviour. Deliberately tiny — the portal is server-rendered,
+ * so there is no state here to get out of sync. Everything below is either
+ * the service-worker handshake or a small tidying of a form that already
+ * works without it.
  */
 (function () {
     'use strict';
@@ -242,6 +244,44 @@
             }
         });
     }
+
+
+    // ---------- the weekly hours grid ----------
+
+    /*
+     * Hide the time boxes on the weekdays that ignore them.
+     *
+     * PURELY COSMETIC. The fields are always in the form and always posted,
+     * and the server decides what a row means from its mode — so a barber
+     * with JavaScript off sees two empty boxes beside "Follows the shop" and
+     * saving still does exactly the right thing. Nothing here is a
+     * validation step and nothing here is load-bearing.
+     */
+    document.querySelectorAll('[data-hours-grid]').forEach(function (grid) {
+        var rows = grid.querySelectorAll('.p-hrow');
+
+        function sync(row) {
+            var mode = row.querySelector('[data-hours-mode]');
+            var times = row.querySelector('[data-hours-times]');
+
+            if (!mode || !times) return;
+
+            times.hidden = mode.value !== 'custom';
+            row.setAttribute('data-mode', mode.value);
+        }
+
+        rows.forEach(function (row) {
+            sync(row);
+
+            var mode = row.querySelector('[data-hours-mode]');
+
+            if (mode) {
+                mode.addEventListener('change', function () {
+                    sync(row);
+                });
+            }
+        });
+    });
 
     // ---------- pull to refresh ----------
 

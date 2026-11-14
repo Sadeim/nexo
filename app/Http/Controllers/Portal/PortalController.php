@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Employee;
 use App\Services\BookingSlotService;
+use App\Services\ScheduleBoard;
+use App\Services\ShopSettings;
 use App\Support\Asset;
 use App\Support\BuildVersion;
 use Carbon\Carbon;
@@ -55,10 +57,24 @@ class PortalController extends Controller
          */
         $unassigned = $this->onDay(Booking::unassigned(), $today)->count();
 
+        /*
+         * The barber's own hours, at the top of their own day.
+         *
+         * Null when they are not in — a day off, or a day the shop is shut —
+         * and the view says which. Asked of ScheduleBoard rather than worked
+         * out here, because the same line appears in their block on All
+         * Bookings and the two must not round a time differently.
+         */
+        $board = app(ScheduleBoard::class);
+        $shop = app(ShopSettings::class);
+
         return view('portal.today', [
             'bookings' => $bookings,
             'unassigned' => $unassigned,
             'today' => $today,
+            'myHours' => $board->hoursLabel($me, $today->toDateString()),
+            'shopOpen' => $shop->isOpenOn($today->toDateString()),
+            'closure' => $shop->closureFor($today->toDateString()),
             // Desktop draws a timeline; the phone ignores this and lists the
             // bookings straight. Built here rather than in the view because
             // it is the shop's opening hours, not presentation.
@@ -131,6 +147,14 @@ class PortalController extends Controller
         $byBarber = $bookings->groupBy('barber_id');
         $groups = [];
 
+        /*
+         * Each barber's hours on the day being shown, for the block headers —
+         * one call for the whole roster, because the answer is memoised per
+         * date and asking per block would re-ask it five times.
+         */
+        $board = app(ScheduleBoard::class);
+        $hours = $board->hoursForDate($day->toDateString());
+
         foreach ($roster as $barber) {
             if ($filter !== 'all' && $filter !== (string) $barber->id) {
                 continue;
@@ -148,6 +172,12 @@ class PortalController extends Controller
                 'key' => (string) $barber->id,
                 'label' => $barber->name,
                 'bookings' => $theirs->values(),
+                'employee' => $barber,
+                // Absent from the array means "not on the published roster" —
+                // a deactivated barber still holding work — which is a
+                // different thing from being off, so it is not dressed up as
+                // one. See the block header.
+                'hours' => array_key_exists($barber->id, $hours) ? $hours[$barber->id] : false,
             ];
         }
 
@@ -164,6 +194,21 @@ class PortalController extends Controller
                     'key' => 'unassigned',
                     'label' => 'Unassigned',
                     'bookings' => $waiting,
+                    'employee' => null,
+                    'hours' => false,
+                    /*
+                     * Who could actually take each of these, at its own time.
+                     * Keyed by booking id, because 9:00 and 6:30 do not have
+                     * the same answer on a day somebody finishes at noon —
+                     * and offering a barber who is off is how a customer ends
+                     * up in front of an empty chair.
+                     */
+                    'assignable' => $waiting->mapWithKeys(fn ($booking) => [
+                        $booking->id => $board->assignableAt(
+                            Carbon::parse($booking->date)->toDateString(),
+                            (string) $booking->time
+                        ),
+                    ]),
                 ];
             }
         }
@@ -387,11 +432,22 @@ class PortalController extends Controller
         return view('portal.earnings');
     }
 
+    /**
+     * Profile, which now carries the barber's own hours.
+     *
+     * The editor is the same partial the hours screen renders, filled by the
+     * same ScheduleBoard::editorFor() — so "My hours" on Profile and the
+     * screen a manager opens for somebody else cannot drift into two
+     * different forms.
+     */
     public function profile()
     {
-        return view('portal.profile', [
-            'me' => Auth::guard('employee')->user(),
-        ]);
+        $me = Auth::guard('employee')->user();
+
+        return view('portal.profile', array_merge(
+            ['me' => $me],
+            app(ScheduleBoard::class)->editorFor($me, $me)
+        ));
     }
 
     /**
