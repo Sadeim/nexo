@@ -65,7 +65,7 @@
             @if (count($photos))
                 <div class="grid grid-cols-2 gap-2">
                     @foreach ($photos as $i => $photo)
-                        <img src="{{ $photo }}" alt="Nexo Barbershop" loading="lazy" decoding="async"
+                        <img src="{{ \App\Support\Picture::url($photo, $i === 0 ? 1200 : 640) }}" alt="Nexo Barbershop" loading="lazy" decoding="async"
                              width="600" height="{{ $i === 0 ? 400 : 800 }}"
                              class="w-full rounded bg-surface object-cover {{ $i === 0 ? 'col-span-2 aspect-[3/2]' : 'aspect-[3/4]' }}">
                     @endforeach

@@ -24,7 +24,11 @@
             {{-- The page's largest image, so it is fetched first and never
                  lazy. An <img> rather than a CSS background so the browser
                  finds it while it is still reading the HTML. --}}
-            <img src="{{ $heroImage }}" alt="" fetchpriority="high" decoding="async"
+            <img src="{{ \App\Support\Picture::url($heroImage, 1600) }}"
+                 @if ($heroSet = \App\Support\Picture::srcset($heroImage, [640, 960, 1600]))
+                     srcset="{{ $heroSet }}" sizes="100vw"
+                 @endif
+                 alt="" fetchpriority="high" decoding="async"
                  width="1600" height="1000"
                  class="absolute inset-0 -z-20 h-full w-full object-cover object-[center_30%]">
         @else
@@ -187,7 +191,7 @@
 
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($shopPhotos as $photo)
-                        <img src="{{ $photo }}" alt="Inside Nexo Barbershop" loading="lazy" decoding="async"
+                        <img src="{{ \App\Support\Picture::url($photo, 800) }}" alt="Inside Nexo Barbershop" loading="lazy" decoding="async"
                              width="800" height="600" class="aspect-[4/3] w-full rounded bg-surface object-cover">
                     @endforeach
                 </div>
@@ -265,7 +269,7 @@
     <section class="relative isolate overflow-hidden px-gutter py-[clamp(96px,14vw,192px)] text-center"
              aria-labelledby="closing-title">
         @if ($shopPhotos[1] ?? $heroImage)
-            <img src="{{ $shopPhotos[1] ?? $heroImage }}" alt="" loading="lazy" decoding="async"
+            <img src="{{ \App\Support\Picture::url($shopPhotos[1] ?? $heroImage, 1600) }}" alt="" loading="lazy" decoding="async"
                  width="1600" height="900" class="absolute inset-0 -z-20 h-full w-full object-cover">
         @else
             <div class="bg-stripes absolute inset-0 -z-20"></div>

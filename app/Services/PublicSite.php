@@ -99,12 +99,17 @@ class PublicSite
         return $limit ? $query->take($limit)->get() : $query->get();
     }
 
-    /** The homepage's hero photo: the slider's image, if it has one. */
+    /**
+     * The homepage's hero image: the slider's, if it has one.
+     *
+     * A path, not a URL — the page asks App\Support\Picture for it at the
+     * widths it draws it, which is how a 1.7 MB upload becomes a 90 KB hero.
+     */
     public function heroImage(): ?string
     {
         $image = Slider::query()->orderBy('id')->value('image');
 
-        return filled($image) ? asset($image) : null;
+        return filled($image) ? $image : null;
     }
 
     /**
@@ -116,9 +121,9 @@ class PublicSite
     {
         $about = About::query()->orderBy('id')->first();
 
+        // Paths, sized by the page through App\Support\Picture.
         return collect([$about?->image1, $about?->image2])
             ->filter(fn ($path) => filled($path))
-            ->map(fn ($path) => asset($path))
             ->values()
             ->all();
     }

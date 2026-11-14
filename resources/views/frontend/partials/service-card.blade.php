@@ -8,7 +8,7 @@
 <a href="{{ route('book', ['service' => $service->id]) }}"
    class="book-now-btn group relative isolate flex aspect-[4/3] flex-col justify-end gap-2 overflow-hidden rounded p-6 text-paper no-underline outline outline-1 outline-transparent hover:text-paper hover:outline-gold md:aspect-[3/4]">
     @if ($service->image)
-        <img src="{{ asset($service->image) }}" alt="" loading="lazy" decoding="async"
+        <img src="{{ \App\Support\Picture::url($service->image, 640) }}" alt="" loading="lazy" decoding="async"
              width="600" height="800"
              class="absolute inset-0 -z-20 h-full w-full object-cover">
     @else

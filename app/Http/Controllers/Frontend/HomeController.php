@@ -426,7 +426,7 @@ class HomeController extends Controller
             null
         );
 
-        $photos = collect([$contactImage ? asset($contactImage) : null])
+        $photos = collect([$contactImage])
             ->concat(PublicSite::safely(fn () => $site->shopPhotos(), []))
             ->filter()
             ->unique()
