@@ -75,10 +75,3 @@
         </div>
     </div>
 </footer>
-
-{{-- The booking modal, for one more commit. It is replaced by the /book page
-     in the next step and deleted with its script; until then booking.js still
-     answers a click on .book-now-btn by opening it. --}}
-@include('frontend.partials.booking-modal')
-<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-<script src="{{ \App\Support\Asset::url('frontend_assets/js/booking.js') }}" defer></script>

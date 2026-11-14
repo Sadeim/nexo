@@ -195,6 +195,61 @@ class PublicSite
     }
 
     /**
+     * The booking page's date strip: every date the diary is open for, each
+     * with who is NOT in that day.
+     *
+     * Whether a date can be booked at all is BookingSlotService's answer, not
+     * a second opinion worked out here — it is the same check the server makes
+     * before it accepts a booking, so a date the strip offers is a date the
+     * form can submit. A day on which every published barber is off is not
+     * bookable either: there is nobody to give the customer to.
+     *
+     * The off-list per date is what lets the barber step mute a card ("Off")
+     * for the chosen date, and the date step disable the days a chosen barber
+     * is not in — both from EmployeeAvailability, the barbers' own hours.
+     *
+     * @param  Collection<int, Employee>  $barbers
+     * @return list<array{date:string, dow:string, num:string, long:string, short:string, open:bool, off:list<int>}>
+     */
+    public function bookingDays(Collection $barbers): array
+    {
+        $slots = app(BookingSlotService::class);
+        $today = Carbon::today();
+        $days = [];
+
+        for ($i = 0; $i <= $this->shop->maxAdvanceDays(); $i++) {
+            $date = $today->copy()->addDays($i);
+            $key = $date->toDateString();
+
+            $open = $slots->isBookableDate($key);
+
+            $off = $open
+                ? $barbers
+                    ->filter(fn (Employee $barber) => $this->availability->windowFor($barber, $key) === null)
+                    ->map(fn (Employee $barber) => (int) $barber->id)
+                    ->values()
+                    ->all()
+                : [];
+
+            if ($open && $barbers->isNotEmpty() && count($off) === $barbers->count()) {
+                $open = false;
+            }
+
+            $days[] = [
+                'date' => $key,
+                'dow' => $i === 0 ? 'Today' : $date->format('D'),
+                'num' => $date->format('j'),
+                'long' => $date->format('l, F j'),
+                'short' => $date->format('D, M j'),
+                'open' => $open,
+                'off' => $off,
+            ];
+        }
+
+        return $days;
+    }
+
+    /**
      * Run a read and fall back to an empty answer.
      *
      * The homepage is the site. A CMS table that cannot be read — a migration

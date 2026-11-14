@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Booking;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps `bookings.slot_key` in step with the row it describes.
@@ -41,4 +42,35 @@ class BookingObserver
             $booking->assigned_by = Booking::ASSIGNED_BY_CUSTOMER;
         }
     }
+
+    /**
+     * Tell the browser that made this booking which one it was.
+     *
+     * The booking page shows a confirmation at a signed URL, and to build one
+     * it needs the booking's id. The endpoint that creates the booking returns
+     * only {success, message} — and that endpoint, its validation and its
+     * response are not to be touched. So the id travels through the booker's
+     * own session instead: written here, read once by /book/confirmed, which
+     * redirects to the signed page.
+     *
+     * Only for the public form's route, so nothing the dashboard or a console
+     * command creates ever lands in anybody's session. After commit, so an id
+     * is never handed out for a row that was rolled back.
+     */
+    public function created(Booking $booking): void
+    {
+        $request = request();
+
+        if (! $request || ! $request->routeIs('bookings.store') || ! $request->hasSession()) {
+            return;
+        }
+
+        $session = $request->session();
+        $id = $booking->getKey();
+
+        DB::afterCommit(fn () => $session->put(self::CONFIRMED_KEY, $id));
+    }
+
+    /** The session key /book/confirmed reads. */
+    public const CONFIRMED_KEY = 'book.confirmed';
 }

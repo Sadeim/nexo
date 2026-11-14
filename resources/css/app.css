@@ -29,6 +29,17 @@
         @apply m-0 bg-ink text-body;
     }
 
+    /*
+     * `hidden` means hidden. Preflight's [hidden] rule has the same
+     * specificity as a display utility and comes earlier in the file, so a
+     * `flex` box with the hidden attribute stays visible — which put an empty
+     * toast in the middle of the booking page. Scripts here toggle `hidden`
+     * and expect it to work whatever the element's layout classes say.
+     */
+    [hidden]:not([hidden='until-found']) {
+        display: none !important;
+    }
+
     /* Jumping to #services should not hide the heading under the sticky bar. */
     [id] {
         scroll-margin-top: 88px;
@@ -52,6 +63,14 @@
     :focus-visible {
         outline: 2px solid theme('colors.gold.DEFAULT');
         outline-offset: 2px;
+    }
+
+    /* A fieldset sizes itself to its content (min-inline-size: min-content)
+       and will not shrink to its column — so the booking page's date strip,
+       which is meant to scroll sideways, pushed out under the summary panel
+       instead. */
+    fieldset {
+        min-width: 0;
     }
 
     h1, h2, h3, h4 {
@@ -163,6 +182,122 @@
 
     .stars {
         @apply tracking-[.1em] text-gold;
+    }
+
+    /* ---------- the booking flow ----------
+     *
+     * Every choice on /book is a real radio input (sr-only) followed by the
+     * thing you see. The selected look is `input:checked + …`, so it is the
+     * browser's own state that is drawn — nothing in book.js has to keep a
+     * class in step with what is actually ticked.
+     */
+
+    .book-option {
+        @apply rounded border border-line bg-surface px-4 py-3 text-left text-paper transition-colors;
+    }
+
+    input:checked + .book-option {
+        @apply border-gold bg-surface-2;
+    }
+
+    input:focus-visible + .book-option,
+    input:focus-visible + .book-day,
+    input:focus-visible + .book-slot {
+        outline: 2px solid theme('colors.gold.DEFAULT');
+        outline-offset: 2px;
+    }
+
+    .book-radio {
+        @apply grid h-5 w-5 flex-none place-items-center rounded-full border border-paper-dim;
+    }
+
+    .book-radio > span {
+        @apply h-2.5 w-2.5 rounded-full;
+    }
+
+    input:checked + .book-option .book-radio {
+        @apply border-gold;
+    }
+
+    input:checked + .book-option .book-radio > span {
+        @apply bg-gold;
+    }
+
+    /* A barber who is not in on the chosen date: still choosable — they may
+       be in on another — but visibly not today's best bet. */
+    [data-off-now] .book-option {
+        @apply opacity-60;
+    }
+
+    [data-off-now] .book-barber-photo {
+        @apply grayscale;
+    }
+
+    [data-off-now] .book-off-tag {
+        @apply inline-flex;
+    }
+
+    .book-day {
+        @apply rounded border border-line bg-surface text-paper transition-colors;
+    }
+
+    input:checked + .book-day {
+        @apply border-gold bg-gold text-ink;
+    }
+
+    input:disabled + .book-day,
+    input:disabled + .book-option {
+        @apply cursor-not-allowed opacity-35;
+    }
+
+    .book-slot {
+        @apply flex h-14 flex-col items-center justify-center gap-0.5 rounded border border-line bg-surface text-[15px] font-semibold text-paper transition-colors;
+    }
+
+    input:checked + .book-slot {
+        @apply border-gold bg-gold text-ink;
+    }
+
+    input:disabled + .book-slot {
+        @apply cursor-not-allowed bg-transparent text-paper-dim;
+    }
+
+    input:disabled + .book-slot .book-slot-time {
+        @apply line-through;
+    }
+
+    .book-skeleton {
+        @apply h-14 animate-pulse rounded bg-surface;
+    }
+
+    /* The progress dots, drawn from data-state, which book.js sets. */
+    [data-progress-step] .book-dot {
+        @apply border-line-strong text-paper-dim;
+    }
+
+    [data-progress-step] .book-step-label {
+        @apply text-paper-dim;
+    }
+
+    [data-progress-step] .book-line {
+        @apply bg-line;
+    }
+
+    [data-progress-step][data-state='current'] .book-dot {
+        @apply border-gold text-gold;
+    }
+
+    [data-progress-step][data-state='done'] .book-dot {
+        @apply border-gold bg-gold text-ink;
+    }
+
+    [data-progress-step][data-state='current'] .book-step-label,
+    [data-progress-step][data-state='done'] .book-step-label {
+        @apply text-paper;
+    }
+
+    [data-progress-step][data-state='done'] .book-line {
+        @apply bg-gold;
     }
 
     /* A dotted leader between a name and its price, as on a menu board. */

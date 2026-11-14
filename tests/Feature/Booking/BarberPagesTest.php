@@ -160,38 +160,41 @@ class BarberPagesTest extends TestCase
             ->assertSee('https://instagram.com/omarcuts', false);
     }
 
-    // ---------- the booking modal ----------
+    // ---------- the booking page ----------
 
-    public function test_the_modal_offers_every_published_barber_on_any_page(): void
+    public function test_the_booking_page_offers_every_published_barber(): void
     {
         Employee::factory()->published()->create(['name' => 'Omar Haddad']);
         Employee::factory()->create(['name' => 'Hidden Barber']);
 
-        // The modal lives in the footer, so it renders here too.
-        $response = $this->get(route('contact'));
-
-        $response->assertOk()
+        $this->get(route('book'))
+            ->assertOk()
             ->assertSee('Any available barber')
-            ->assertSee('Omar Haddad')
+            ->assertSee('data-full-name="Omar Haddad"', false)
             ->assertDontSee('Hidden Barber');
     }
 
-    public function test_a_barber_slug_in_the_query_preselects_and_locks_the_select(): void
+    public function test_a_barber_slug_in_the_query_preselects_and_locks_the_barber(): void
     {
         $barber = Employee::factory()->published()->create(['name' => 'Omar Haddad']);
 
-        $response = $this->get(route('home', ['barber' => $barber->slug]));
+        $body = $this->get(route('book', ['barber' => $barber->slug]))
+            ->assertOk()
+            ->assertSee('lockedBarberId: '.$barber->id, false)
+            ->getContent();
 
-        $response->assertOk()
-            ->assertSee('lockedBarberId: ' . $barber->id, false)
-            ->assertSee('Omar Haddad');
+        // Chosen in the markup itself, so the page is right before any script runs.
+        $this->assertMatchesRegularExpression(
+            '/<input type="radio" name="barber" value="'.$barber->id.'"[^>]*checked/s',
+            $body
+        );
     }
 
     public function test_an_unknown_barber_slug_in_the_query_is_ignored(): void
     {
         Employee::factory()->published()->create();
 
-        $this->get(route('home', ['barber' => 'does-not-exist']))
+        $this->get(route('book', ['barber' => 'does-not-exist']))
             ->assertOk()
             ->assertSee('lockedBarberId: null', false);
     }
@@ -200,7 +203,7 @@ class BarberPagesTest extends TestCase
     {
         $hidden = Employee::factory()->create();
 
-        $this->get(route('home', ['barber' => $hidden->slug]))
+        $this->get(route('book', ['barber' => $hidden->slug]))
             ->assertOk()
             ->assertSee('lockedBarberId: null', false);
     }

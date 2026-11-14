@@ -46,6 +46,20 @@ Route::get('/barbers/{slug}', [BarberController::class, 'show'])->name('barbers.
  */
 Route::get('/book', [BookingPageController::class, 'show'])->name('book');
 
+/*
+ * After a booking: /book/confirmed reads, once, the id the booking left in
+ * this browser's session and redirects to its signed confirmation. The
+ * confirmation and its .ics are signed so they cannot be found by counting;
+ * a bad signature is a 404 (see BookingPageController::receipt).
+ */
+Route::get('/book/confirmed', [BookingPageController::class, 'confirmed'])->name('book.confirmed');
+Route::get('/book/confirmed/{booking}', [BookingPageController::class, 'receipt'])
+    ->whereNumber('booking')
+    ->name('book.receipt');
+Route::get('/book/confirmed/{booking}/calendar.ics', [BookingPageController::class, 'calendar'])
+    ->whereNumber('booking')
+    ->name('book.calendar');
+
 Route::get('contact_us', [HomeController::class, 'contactUs'])->name('contact');
 Route::post('contact_us/store', [HomeController::class, 'contactStore'])->name('contact.submit');
 Route::post('consult', [HomeController::class, 'storeConsultation'])->name('consult.store');

@@ -72,12 +72,10 @@
 
                     <!-- Book -->
                     <div class="mt-8">
-                        <button type="button"
-                                class="book-now-btn bg-crimson text-ivory font-inter uppercase tracking-wider px-8 py-4 hover:bg-crimson/90 transition-colors"
-                                data-barber-id="{{ $barber->id }}"
-                                data-barber-name="{{ $barber->name }}">
+                        <a href="{{ route('book', ['barber' => $barber->slug]) }}"
+                           class="book-now-btn btn-gold">
                             Book with {{ $barber->first_name }}
-                        </button>
+                        </a>
                     </div>
 
                     @if ($barber->instagram)

@@ -75,12 +75,6 @@ class HomeController extends Controller
             'rating' => $site->rating(),
             'faqs' => PublicSite::safely(fn () => $site->faqs(), collect()),
             'videos' => $site->videos(),
-
-            // ?barber=slug, for the booking modal while it still exists —
-            // resolved to an id here so a slug never reaches the form.
-            'preselectedBarber' => $request->filled('barber')
-                ? $barbers->firstWhere('slug', $request->query('barber'))
-                : null,
         ]);
     }
 

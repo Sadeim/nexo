@@ -3,6 +3,7 @@
 namespace Tests\Feature\Booking;
 
 use App\Models\Employee;
+use App\Models\Service;
 use Database\Seeders\DatabaseSeeder;
 use DOMDocument;
 use DOMElement;
@@ -14,21 +15,21 @@ use Tests\TestCase;
  * The booking funnel's wiring, asserted on rendered HTML.
  *
  * On 9 Nov 2026 every Book Now control on the live site was inert. The page
- * was a clean 200 and the markup was perfect; the script that binds the
- * buttons was a 404, because the document root is a sibling of the app and
- * nothing copied public/frontend_assets/js/booking.js into it.
+ * was a clean 200 and the markup was perfect; the script behind the buttons
+ * was a 404, because the document root is a sibling of the app and nothing
+ * copied it there.
  *
- * Three things have to hold for a Book Now button to do anything, and a test
- * that checks only the first two is the test we did not have:
+ * The modal is gone. Every booking control is now a LINK to /book, which is a
+ * page of its own — so a control works without any script at all, and the
+ * funnel's preconditions moved to the page:
  *
- *   1. the modal is in the DOM,
- *   2. booking.js is requested, after the modal,
- *   3. every control carries the one selector booking.js delegates on.
+ *   1. /book renders the booking app,
+ *   2. book.js is requested, fingerprinted, after the app,
+ *   3. every control on the site carries .book-now-btn and goes to /book.
  *
- * (3) is the part no smoke test can see. booking.js binds a single delegated
- * listener for `.book-now-btn`, so a new button added without that class is
- * dead on arrival and looks entirely correct in review. These tests fail if
- * anyone adds one.
+ * .book-now-btn no longer binds anything. It is how these tests and the
+ * deploy's smoke check find the entry points — a new control without it is
+ * one nobody is checking.
  *
  * Whether the file is actually *served* is a deployment property, not a code
  * one — deploy/deploy.sh checks that against the live site.
@@ -37,10 +38,9 @@ class BookingEntryPointsTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** The only selector booking.js binds to. Changing it here is a no-op; change it there too. */
     private const TRIGGER_CLASS = 'book-now-btn';
 
-    private const SCRIPT_PATH = 'frontend_assets/js/booking.js';
+    private const SCRIPT_PATH = 'frontend_assets/js/book.js';
 
     protected function setUp(): void
     {
@@ -49,113 +49,107 @@ class BookingEntryPointsTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    // ---------- the three preconditions, on the homepage ----------
+    // ---------- the page ----------
 
-    public function test_the_homepage_renders_the_booking_modal(): void
+    public function test_the_booking_page_renders_the_booking_app(): void
     {
-        $this->get(route('home'))
+        $this->get(route('book'))
             ->assertOk()
-            ->assertSee('id="booking-modal"', false);
+            ->assertSee('id="book-app"', false)
+            ->assertSee('Choose your');
     }
 
-    public function test_the_homepage_requests_the_booking_script(): void
+    public function test_the_booking_page_requests_its_script(): void
     {
-        $this->get(route('home'))
+        $this->get(route('book'))
             ->assertOk()
             ->assertSee(self::SCRIPT_PATH, false);
     }
 
     /**
-     * booking.js reads getElementById('booking-modal') at the top level and
-     * returns early when it is null. A script tag moved above the modal — or
-     * into the <head> — disables booking without changing a line of JS.
+     * book.js reads getElementById('book-app') at the top level and returns
+     * early when it is null. A script tag moved above the app — or into the
+     * <head> without `defer` — disables booking without changing a line of JS.
      */
-    public function test_the_booking_script_is_requested_after_the_modal(): void
+    public function test_the_booking_script_is_requested_after_the_app(): void
     {
-        $html = $this->get(route('home'))->assertOk()->getContent();
+        $html = $this->get(route('book'))->assertOk()->getContent();
 
-        $modalAt  = strpos($html, 'id="booking-modal"');
+        $appAt = strpos($html, 'id="book-app"');
         $scriptAt = strpos($html, self::SCRIPT_PATH);
 
-        $this->assertNotFalse($modalAt, 'The booking modal is not in the homepage at all.');
-        $this->assertNotFalse($scriptAt, 'booking.js is not requested by the homepage at all.');
-        $this->assertLessThan(
-            $scriptAt,
-            $modalAt,
-            'booking.js is requested before the modal exists, so it will bind nothing.'
-        );
+        $this->assertNotFalse($appAt, 'The booking app is not on /book at all.');
+        $this->assertNotFalse($scriptAt, 'book.js is not requested by /book at all.');
+        $this->assertLessThan($scriptAt, $appAt, 'book.js is requested before the app exists.');
     }
 
-    /**
-     * The asset has to exist in the repository under the name the page asks
-     * for. This catches a rename or a move; it cannot catch the document root
-     * not having a copy, which is deploy.sh's job.
-     */
     public function test_the_booking_script_exists_in_the_repository(): void
     {
         $this->assertFileExists(
             public_path(self::SCRIPT_PATH),
-            self::SCRIPT_PATH.' is referenced by the homepage but is not in public/.'
+            self::SCRIPT_PATH.' is referenced by /book but is not in public/.'
         );
     }
 
-    // ---------- every control carries the selector ----------
-
-    public function test_every_book_now_control_on_the_homepage_carries_the_trigger_class(): void
+    /**
+     * This host serves static files with `Cache-Control: public,
+     * max-age=604800` and no revalidation. A visitor holding last week's
+     * script would post last week's fields — and be unable to book, for up
+     * to seven days, with nothing in any log to say why.
+     */
+    public function test_the_booking_script_is_requested_with_its_fingerprint(): void
     {
-        $barber = Employee::factory()->published()->create(['name' => 'Omar Haddad']);
+        $body = $this->get(route('book'))->assertOk()->getContent();
 
-        $html = $this->get(route('home'))->assertOk()->getContent();
+        $expected = substr(md5_file(public_path(self::SCRIPT_PATH)), 0, 8);
 
-        $controls = $this->bookingControls($html);
-
-        $this->assertNotEmpty($controls, 'Found no Book Now control on the homepage to check.');
-
-        foreach ($controls as $control) {
-            $this->assertStringContainsString(
-                self::TRIGGER_CLASS,
-                $control['class'],
-                sprintf(
-                    'The <%s> reading "%s" is a booking control with no %s class, '
-                    .'so booking.js will never open the modal for it.',
-                    $control['tag'],
-                    $control['text'],
-                    self::TRIGGER_CLASS
-                )
-            );
-        }
-
-        $this->assertStringContainsString($barber->name, $html);
+        $this->assertStringContainsString(
+            self::SCRIPT_PATH.'?v='.$expected,
+            $body,
+            '/book asks for book.js without a fingerprint, so a cached copy will be served instead.'
+        );
     }
 
-    public function test_every_book_now_control_on_a_barber_page_carries_the_trigger_class(): void
+    /** No page loads the old modal or its script any more. */
+    public function test_the_modal_is_gone_from_every_page(): void
+    {
+        $barber = Employee::factory()->published()->create();
+
+        foreach (['/', route('services'), route('gallery'), route('contact'), route('barbers.index'), route('barbers.show', $barber->slug), route('book')] as $page) {
+            $body = $this->get($page)->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('id="booking-modal"', $body, "$page still renders the modal.");
+            $this->assertStringNotContainsString('frontend_assets/js/booking.js', $body, "$page still loads booking.js.");
+        }
+
+        $this->assertFileDoesNotExist(resource_path('views/frontend/partials/booking-modal.blade.php'));
+        $this->assertFileDoesNotExist(public_path('frontend_assets/js/booking.js'));
+    }
+
+    // ---------- every control carries the class and goes to /book ----------
+
+    public function test_every_book_control_on_the_homepage_carries_the_class_and_links_to_book(): void
+    {
+        Employee::factory()->published()->create(['name' => 'Omar Haddad']);
+        Service::create(['name' => 'Skin Fade', 'price' => 40]);
+
+        $this->assertControlsLinkToBook($this->get(route('home'))->assertOk()->getContent(), 'the homepage');
+    }
+
+    public function test_every_book_control_on_a_barber_page_carries_the_class_and_links_to_book(): void
     {
         $barber = Employee::factory()->published()->create(['name' => 'Omar Haddad']);
 
-        $html = $this->get(route('barbers.show', $barber->slug))->assertOk()->getContent();
-
-        $controls = $this->bookingControls($html);
-
-        $this->assertNotEmpty($controls, 'Found no Book Now control on the barber page to check.');
-
-        foreach ($controls as $control) {
-            $this->assertStringContainsString(
-                self::TRIGGER_CLASS,
-                $control['class'],
-                sprintf(
-                    'The <%s> reading "%s" on the barber page has no %s class.',
-                    $control['tag'],
-                    $control['text'],
-                    self::TRIGGER_CLASS
-                )
-            );
-        }
+        $this->assertControlsLinkToBook(
+            $this->get(route('barbers.show', $barber->slug))->assertOk()->getContent(),
+            'the barber page'
+        );
     }
 
     /**
-     * A card's button hands booking.js the barber to lock the form to. Without
-     * the data attributes the modal opens unfiltered and the customer silently
-     * books "any barber" from a page about one person.
+     * A barber's button names the barber in the link, so /book opens with
+     * them chosen. Without it the customer silently books "any barber" from a
+     * page about one person.
      */
     public function test_a_barber_control_carries_the_barber_it_books(): void
     {
@@ -163,33 +157,31 @@ class BookingEntryPointsTest extends TestCase
 
         $this->get(route('barbers.show', $barber->slug))
             ->assertOk()
-            ->assertSee('data-barber-id="'.$barber->id.'"', false)
-            ->assertSee('data-barber-name="'.$barber->name.'"', false)
+            ->assertSee(route('book', ['barber' => $barber->slug]), false)
             ->assertSee('Book with '.$barber->first_name);
     }
 
     // ---------- the source, not just what rendered ----------
 
     /**
-     * Some controls only render under conditions a seeded test does not meet:
-     * the header has two variants and only one is used per route, and the hero
-     * button depends on CMS rows. Those are exactly the controls a rendered
-     * assertion cannot see, so check the templates themselves as well.
+     * Some controls only render under conditions a seeded test does not meet —
+     * the closed banner, an empty barbers page. Those are exactly the ones a
+     * rendered assertion cannot see, so check the templates themselves too.
      *
-     * For every call to action in the frontend templates, the element opening
-     * it must carry the trigger class. The modal's own submit button is the
-     * end of the funnel and is excluded.
+     * The booking page's own buttons ("Continue", "Confirm booking", "Book
+     * another") are the funnel itself, not ways into it, and do not read
+     * "Book now" or "Book with".
      */
-    public function test_every_book_now_control_in_the_templates_carries_the_trigger_class(): void
+    public function test_every_book_control_in_the_templates_carries_the_class(): void
     {
         $offenders = [];
-        $checked   = 0;
+        $checked = 0;
 
         foreach ($this->frontendTemplates() as $file) {
             $lines = file($file, FILE_IGNORE_NEW_LINES);
 
             foreach ($lines as $i => $line) {
-                if (! preg_match('/\bBOOK NOW\b|\bBook with\b/i', $line)) {
+                if (! preg_match('/\bBook now\b|\bBook with\b|\bBook ahead\b|\bBook your\b/i', $line)) {
                     continue;
                 }
 
@@ -209,41 +201,32 @@ class BookingEntryPointsTest extends TestCase
                 $checked++;
 
                 if (! str_contains($openTag, self::TRIGGER_CLASS)) {
-                    $offenders[] = sprintf(
-                        '%s:%d', str_replace(base_path().'/', '', $file), $i + 1
-                    );
+                    $offenders[] = sprintf('%s:%d', str_replace(base_path().'/', '', $file), $i + 1);
                 }
             }
         }
 
         $this->assertGreaterThanOrEqual(
-            5,
+            6,
             $checked,
-            'Expected to find at least the five known Book Now controls in the templates; '
-            .'found '.$checked.'. The matcher has probably gone stale.'
+            'Expected to find at least six Book controls in the templates; found '.$checked.'. The matcher has probably gone stale.'
         );
 
         $this->assertSame(
             [],
             $offenders,
-            "These booking controls have no ".self::TRIGGER_CLASS." class, so booking.js\n"
-            ."will never open the modal for them:\n  ".implode("\n  ", $offenders)
+            'These booking controls have no '.self::TRIGGER_CLASS." class:\n  ".implode("\n  ", $offenders)
         );
     }
 
     /**
-     * The last gap, and the reason this test is a count.
-     *
-     * The hero button's label is {{ $slider->button_text }} — it comes out of
-     * the CMS. No matcher reading the template or the rendered page can tell
-     * that button apart from any other, so neither test above can protect it.
-     *
-     * What is still checkable is the inventory: how many booking triggers each
-     * template is supposed to contain. Deleting the class from any control in
-     * any of these files moves a count and fails here with the file named.
+     * The inventory: how many booking controls each template is meant to
+     * hold. Deleting the class from any one of them moves a count and fails
+     * here with the file named.
      *
      * Adding or removing a control is a legitimate reason to edit this map.
-     * Doing so is the moment to check the new control carries the class.
+     * Doing so is the moment to check the new control carries the class and
+     * links to /book.
      */
     public function test_the_templates_contain_the_expected_booking_triggers(): void
     {
@@ -251,6 +234,7 @@ class BookingEntryPointsTest extends TestCase
             'home.blade.php'                   => 3,  // hero, each service card, closing call
             'barbers.blade.php'                => 1,  // the empty state's "book a time"
             'barber.blade.php'                 => 1,  // the profile page's own button
+            'book-confirmed.blade.php'         => 1,  // "Book another"
             'partials/header.blade.php'        => 1,  // Book now in the bar
             'partials/footer.blade.php'        => 1,  // Book now under Explore
             'partials/book-bar.blade.php'      => 1,  // the phone's sticky bar
@@ -276,114 +260,11 @@ class BookingEntryPointsTest extends TestCase
             $actual,
             'The number of '.self::TRIGGER_CLASS." controls per template changed.\n"
             ."If a control was added or removed, update the map in this test.\n"
-            ."If it was not, a booking button has lost the class that makes it work."
+            ."If it was not, a booking control has lost the class."
         );
     }
 
-    // ---------- helpers ----------
-
-    /**
-     * The frontend templates, minus the modal partial: its submit button
-     * legitimately has no trigger class.
-     *
-     * @return list<string>
-     */
-    private function frontendTemplates(): array
-    {
-        $dir = resource_path('views/frontend');
-
-        $files = iterator_to_array(new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
-        ));
-
-        $paths = [];
-
-        foreach ($files as $file) {
-            $path = $file->getPathname();
-
-            if (! str_ends_with($path, '.blade.php')) {
-                continue;
-            }
-
-            if (str_ends_with($path, 'booking-modal.blade.php')) {
-                continue;
-            }
-
-            $paths[] = $path;
-        }
-
-        sort($paths);
-
-        return $paths;
-    }
-
-    /**
-     * Every <button> or <a> in the document whose own text reads like a
-     * booking call to action, with the class attribute it was rendered with.
-     *
-     * Deliberately found by TEXT, not by class: looking them up by the class
-     * we are asserting on would only ever find the controls that already pass.
-     *
-     * @return list<array{tag: string, text: string, class: string}>
-     */
-    private function bookingControls(string $html): array
-    {
-        $dom = new DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="UTF-8">'.$html);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        $found = [];
-
-        // The modal's own submit button also reads "BOOK NOW". It closes the
-        // funnel rather than opening it, so everything inside the modal is out.
-        $outsideModal = '(//button | //a)[not(ancestor::*[@id="booking-modal"])]';
-
-        foreach ((new DOMXPath($dom))->query($outsideModal) as $node) {
-            if (! $node instanceof DOMElement) {
-                continue;
-            }
-
-            $text = trim(preg_replace('/\s+/', ' ', $node->textContent));
-
-            if (! preg_match('/\bbook (now|with)\b/i', $text)) {
-                continue;
-            }
-
-            $found[] = [
-                'tag'   => $node->tagName,
-                'text'  => $text,
-                'class' => $node->getAttribute('class'),
-            ];
-        }
-
-        return $found;
-    }
-
-    /**
-     * The booking script is fingerprinted, and this release is why it has to
-     * be.
-     *
-     * This host serves static files with `Cache-Control: public,
-     * max-age=604800` and no revalidation. The two-step modal changes both
-     * the server contract and booking.js at once, so a visitor still holding
-     * last week's script would post a `name` field to an endpoint that now
-     * wants `first_name` and `phone` — and be unable to book, for up to seven
-     * days, with nothing in any log to say why.
-     */
-    public function test_the_booking_script_is_requested_with_its_fingerprint(): void
-    {
-        $body = $this->get('/')->assertOk()->getContent();
-
-        $expected = substr(md5_file(public_path(self::SCRIPT_PATH)), 0, 8);
-
-        $this->assertStringContainsString(
-            self::SCRIPT_PATH.'?v='.$expected,
-            $body,
-            'The homepage asks for booking.js without a fingerprint, so a cached copy will be served instead.'
-        );
-    }
+    // ---------- the phone field, inherited from the modal ----------
 
     /**
      * The phone field carries a fixed country code the customer never types.
@@ -395,41 +276,25 @@ class BookingEntryPointsTest extends TestCase
      */
     public function test_the_phone_field_shows_a_fixed_country_code(): void
     {
-        $body = $this->get('/')->assertOk()->getContent();
+        $body = $this->get(route('book'))->assertOk()->getContent();
 
-        // The flag and the code, inside the field.
-        $this->assertStringContainsString('class="p-telprefix"', $body);
         $this->assertStringContainsString('&#127482;&#127480; +1', $body);
 
         // Hidden from assistive tech: the helper text says "US mobile
         // number" in words, which a flag emoji does not.
-        $this->assertMatchesRegularExpression(
-            '/<span class="p-telprefix" aria-hidden="true">/',
-            $body
-        );
+        $this->assertMatchesRegularExpression('/aria-hidden="true">\s*&#127482;&#127480; \+1/', $body);
 
-        foreach (['autocomplete="tel-national"', 'maxlength="14"', 'inputmode="tel"'] as $attribute) {
+        foreach (['autocomplete="tel-national"', 'maxlength="14"', 'inputmode="tel"', 'aria-describedby="book-phone-help"'] as $attribute) {
             $this->assertStringContainsString($attribute, $body, 'The phone field is missing '.$attribute);
         }
-
-        /*
-         * And it is padded past the prefix, or the two overlap — which they
-         * did: the shared field rule sets the padding shorthand and comes
-         * later in the file, so the longhand needs the extra class to win on
-         * specificity rather than on order.
-         */
-        $this->assertStringContainsString(
-            '.field-container.p-telfield input[type="tel"] { padding-left:',
-            $body,
-            'The phone input is no longer padded clear of the country code.'
-        );
     }
 
     /**
      * The script keeps the value to ten national digits, whatever is pasted.
      *
      * The behaviour itself is exercised in a browser; this is the guard that
-     * the two rules it rests on cannot quietly disappear.
+     * the rules it rests on cannot quietly disappear in the move from
+     * booking.js.
      */
     public function test_the_script_strips_a_pasted_country_code(): void
     {
@@ -445,9 +310,125 @@ class BookingEntryPointsTest extends TestCase
             'The value is no longer capped at ten national digits.');
 
         // Formatting is applied as they type, not only on submit.
-        $this->assertStringContainsString("phoneInput.addEventListener('input', reformatPhone)", $source);
+        $this->assertMatchesRegularExpression(
+            "/phoneInput\.addEventListener\('input', function \(\) \{\s*reformatPhone\(\);/",
+            $source,
+            'The phone is no longer formatted as it is typed.'
+        );
 
         // And what is sent is the digits, not the formatting.
         $this->assertStringContainsString('phone: digits,', $source);
+    }
+
+    /** A slower slot reply can never overwrite a newer one. */
+    public function test_the_script_ignores_a_stale_slot_reply(): void
+    {
+        $source = file_get_contents(public_path(self::SCRIPT_PATH));
+
+        $this->assertStringContainsString('const ticket = ++slotsRequest;', $source);
+        $this->assertGreaterThanOrEqual(2, substr_count($source, 'if (ticket !== slotsRequest) return;'));
+    }
+
+    /** The modal's two 422s kept their two remedies. */
+    public function test_the_script_tells_the_two_refusals_apart(): void
+    {
+        $source = file_get_contents(public_path(self::SCRIPT_PATH));
+
+        $this->assertStringContainsString('/barber is already booked/i', $source);
+        $this->assertStringContainsString('status === 429', $source);
+        $this->assertStringContainsString('refreshSlots(true)', $source,
+            'A refusal no longer reloads the times.');
+    }
+
+    // ---------- helpers ----------
+
+    private function assertControlsLinkToBook(string $html, string $where): void
+    {
+        $controls = $this->bookingControls($html);
+
+        $this->assertNotEmpty($controls, "Found no Book control on $where to check.");
+
+        foreach ($controls as $control) {
+            $this->assertStringContainsString(
+                self::TRIGGER_CLASS,
+                $control['class'],
+                sprintf('The <%s> reading "%s" on %s has no %s class.', $control['tag'], $control['text'], $where, self::TRIGGER_CLASS)
+            );
+
+            $this->assertSame('a', $control['tag'], sprintf('"%s" on %s is a <%s>, not a link to /book.', $control['text'], $where, $control['tag']));
+
+            $this->assertStringStartsWith(
+                route('book'),
+                $control['href'],
+                sprintf('"%s" on %s does not link to /book.', $control['text'], $where)
+            );
+        }
+    }
+
+    /**
+     * Every frontend template.
+     *
+     * @return list<string>
+     */
+    private function frontendTemplates(): array
+    {
+        $dir = resource_path('views/frontend');
+
+        $files = iterator_to_array(new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
+        ));
+
+        $paths = [];
+
+        foreach ($files as $file) {
+            if (str_ends_with($file->getPathname(), '.blade.php')) {
+                $paths[] = $file->getPathname();
+            }
+        }
+
+        sort($paths);
+
+        return $paths;
+    }
+
+    /**
+     * Every <button> or <a> whose own text reads like a booking call to
+     * action, with its class and href.
+     *
+     * Deliberately found by TEXT, not by class: looking them up by the class
+     * we are asserting on would only ever find the controls that already pass.
+     *
+     * @return list<array{tag: string, text: string, class: string, href: string}>
+     */
+    private function bookingControls(string $html): array
+    {
+        $dom = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $found = [];
+
+        foreach ((new DOMXPath($dom))->query('//button | //a') as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+
+            $text = trim(preg_replace('/\s+/', ' ', $node->textContent));
+
+            if (! preg_match('/\bbook (now|with|ahead|your)\b/i', $text)) {
+                continue;
+            }
+
+            $found[] = [
+                'tag' => $node->tagName,
+                'text' => $text,
+                'class' => $node->getAttribute('class'),
+                'href' => $node->getAttribute('href'),
+            ];
+        }
+
+        return $found;
     }
 }

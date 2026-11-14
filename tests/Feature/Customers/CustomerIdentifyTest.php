@@ -139,10 +139,10 @@ class CustomerIdentifyTest extends TestCase
 
     public function test_the_script_does_not_try_to_prefill_an_email(): void
     {
-        $source = file_get_contents(public_path('frontend_assets/js/booking.js'));
+        $source = file_get_contents(public_path('frontend_assets/js/book.js'));
 
         $this->assertStringNotContainsString('data.email', $source,
-            'booking.js still expects an email from the identify endpoint.');
+            'book.js expects an email from the identify endpoint.');
     }
 
     /**

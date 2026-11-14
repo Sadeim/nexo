@@ -73,14 +73,23 @@
         Skip to content
     </a>
 
-    @include('frontend.partials.closed-banner')
-    @include('frontend.partials.header')
+    {{-- The booking flow is a task, not a page to browse: it gets the logo
+         and a way out, and none of the rest. --}}
+    @hasSection('minimal_chrome')
+        @include('frontend.partials.header-minimal')
+    @else
+        @include('frontend.partials.closed-banner')
+        @include('frontend.partials.header')
+    @endif
 
     <main id="main">
         @yield('content')
     </main>
 
-    @include('frontend.partials.footer')
+    @hasSection('minimal_chrome')
+    @else
+        @include('frontend.partials.footer')
+    @endif
 
     @hasSection('no_book_bar')
     @else

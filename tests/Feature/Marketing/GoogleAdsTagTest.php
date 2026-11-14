@@ -115,14 +115,15 @@ class GoogleAdsTagTest extends TestCase
 
     // ---------- the conversion ----------
 
-    public function test_the_modal_carries_the_conversion_target(): void
+    /** The booking page carries it now; the modal that used to is gone. */
+    public function test_the_booking_page_carries_the_conversion_target(): void
     {
         config([
             'services.google_ads.id' => self::ID,
             'services.google_ads.booking_label' => 'AbC-D_efGh',
         ]);
 
-        $body = $this->get('/')->assertOk()->getContent();
+        $body = $this->get(route('book'))->assertOk()->getContent();
 
         $this->assertStringContainsString('data-ads-id="'.self::ID.'"', $body);
         $this->assertStringContainsString('data-ads-label="AbC-D_efGh"', $body);
@@ -136,7 +137,7 @@ class GoogleAdsTagTest extends TestCase
             'services.google_ads.booking_label' => null,
         ]);
 
-        $this->get('/')->assertOk()->assertSee('data-ads-label=""', false);
+        $this->get(route('book'))->assertOk()->assertSee('data-ads-label=""', false);
     }
 
     /**
@@ -145,27 +146,35 @@ class GoogleAdsTagTest extends TestCase
      */
     public function test_the_script_guards_every_way_the_tag_can_be_missing(): void
     {
-        $source = file_get_contents(public_path('frontend_assets/js/booking.js'));
+        $source = file_get_contents(public_path('frontend_assets/js/book.js'));
 
         $this->assertStringContainsString("typeof window.gtag !== 'function'", $source,
             'The conversion does not check that gtag loaded.');
         $this->assertStringContainsString('if (!adsId || !label', $source,
             'The conversion fires without an id or a label.');
-        $this->assertMatchesRegularExpression('/function reportConversion\(\)\s*\{\s*try\s*\{/', $source,
-            'The conversion is not wrapped in a try block.');
 
-        // It is actually called on success...
-        $this->assertStringContainsString('reportConversion();', $source,
-            'Nothing ever reports a conversion.');
-
-        // ...and before the form is cleared, or the price is already gone.
-        // Asserted only once the call is known to exist: strpos returns false
-        // for a missing needle, and false compares as less than anything.
-        $this->assertLessThan(
-            strpos($source, 'form.reset();'),
-            strpos($source, 'reportConversion();'),
-            'The conversion is reported after the form has been reset.'
+        // Wrapped: a throwing tag still lets the customer through.
+        $this->assertMatchesRegularExpression(
+            '/function reportConversion\(done\)\s*\{.*?try\s*\{.*?\}\s*catch\s*\(e\)\s*\{.*?finish\(\);/s',
+            $source,
+            'The conversion is not wrapped in a try block that still carries on.'
         );
+
+        // A tag that never answers cannot hold the customer on the page.
+        $this->assertStringContainsString('setTimeout(finish, 1000);', $source);
+
+        // It is called on success, and the page only leaves from INSIDE it —
+        // so the chosen service, and its price, are still on the page when it
+        // runs. The modal reset its form; the page navigates away. Either way
+        // the conversion has to come first.
+        $this->assertMatchesRegularExpression(
+            '/reportConversion\(function \(\) \{\s*window\.location\.assign\(config\.confirmedUrl\);/',
+            $source,
+            'The page leaves for the confirmation without reporting the conversion first.'
+        );
+
+        $this->assertSame(1, substr_count($source, 'window.location.assign('),
+            'Something else navigates away and could skip the conversion.');
     }
 
     public function test_the_services_endpoint_supplies_a_price_for_the_value(): void
