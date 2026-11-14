@@ -267,7 +267,10 @@ check "/service"                                 200
 check "/gallery"                                 200
 check "/contact_us"                              200
 check "/admin/login"                             200
+check "/barbers"                                 200
 check "/barbers/definitely-not-a-barber"         404
+check "/book"                                    200
+check "/book/confirmed/1"                        404
 check "/bookings/available-slots?date=$(date -u +%Y-%m-%d)" 200
 check "/api/pos/v1/health"                       200
 
@@ -283,25 +286,44 @@ check "/app"                                     302
 # 9 Nov 2026 served a perfect 200 homepage whose booking script was a 404,
 # so every Book Now button was inert.
 #
-# Fetch the page once, confirm it is whole, and run both checks against that
-# one body. The fetch is retried because a single sample cannot tell a broken
-# deploy from a page caught mid-render: failing the deploy on one bad read
-# cries wolf, and passing on one good read is how this got shipped.
+# Since the redesign there is no modal: every Book control is a link to
+# /book, a page of its own. So the funnel is two pages — the homepage must
+# carry the controls and their link, and /book must carry the booking app and
+# its script — and each is fetched once and checked against that one body.
+# The fetch is retried because a single sample cannot tell a broken deploy
+# from a page caught mid-render: failing the deploy on one bad read cries
+# wolf, and passing on one good read is how this got shipped.
 say "Booking funnel"
 HOME_BODY=$(mktemp /tmp/nexo-home.XXXXXX) || { echo "FATAL: cannot create temp file"; exit 1; }
+BOOK_BODY=$(mktemp /tmp/nexo-book.XXXXXX) || { echo "FATAL: cannot create temp file"; exit 1; }
 MISSING=""
 ATTEMPT=0
 
 for ATTEMPT in 1 2 3; do
     MISSING=""
     STATUS=$(curl -sS -m 25 -o "$HOME_BODY" -w '%{http_code}' "$SITE/" || echo ERR)
+    BOOK_STATUS=$(curl -sS -m 25 -o "$BOOK_BODY" -w '%{http_code}' "$SITE/book" || echo ERR)
 
     if [ "$STATUS" != "200" ]; then
         MISSING=" homepage returned $STATUS"
     else
-        for needle in 'id="booking-modal"' 'frontend_assets/js/booking.js' 'book-now-btn'; do
-            grep -qF "$needle" "$HOME_BODY" || MISSING="$MISSING $needle"
+        for needle in 'book-now-btn' '/book"'; do
+            grep -qF "$needle" "$HOME_BODY" || MISSING="$MISSING home:$needle"
         done
+    fi
+
+    if [ "$BOOK_STATUS" != "200" ]; then
+        MISSING="$MISSING /book returned $BOOK_STATUS"
+    else
+        # With online booking switched off in the dashboard, /book is the
+        # closed message instead — a deliberate state, not a broken deploy.
+        if grep -qF 'data-closed-message' "$BOOK_BODY"; then
+            :
+        else
+            for needle in 'id="book-app"' 'frontend_assets/js/book.js'; do
+                grep -qF "$needle" "$BOOK_BODY" || MISSING="$MISSING book:$needle"
+            done
+        fi
     fi
 
     [ -z "$MISSING" ] && break
@@ -311,16 +333,22 @@ for ATTEMPT in 1 2 3; do
 done
 
 if [ -z "$MISSING" ]; then
-    printf '  ok    modal, script tag and trigger class all present (attempt %d)\n' "$ATTEMPT" | tee -a "$LOG"
+    if grep -qF 'data-closed-message' "$BOOK_BODY"; then
+        printf '  ok    controls present; online booking is switched OFF in settings (attempt %d)\n' "$ATTEMPT" | tee -a "$LOG"
+    else
+        printf '  ok    controls, booking page and its script all present (attempt %d)\n' "$ATTEMPT" | tee -a "$LOG"
+    fi
 else
-    printf '  FAIL  homepage still missing after %d attempts:%s\n' "$ATTEMPT" "$MISSING" | tee -a "$LOG"
+    printf '  FAIL  booking funnel still incomplete after %d attempts:%s\n' "$ATTEMPT" "$MISSING" | tee -a "$LOG"
     FAILED=1
 fi
 
-# Every js/css the page actually pulls in has to load. This is the assertion
-# that was missing: booking.js was a 404 behind a 200 homepage for a day.
+# Every js/css the two pages actually pull in has to load. This is the
+# assertion that was missing: booking.js was a 404 behind a 200 homepage for
+# a day.
 say "Referenced assets"
-ASSET_URLS=$(grep -oE '(src|href)="[^"]+\.(js|css)(\?[^"]*)?"' "$HOME_BODY" \
+ASSET_URLS=$(cat "$HOME_BODY" "$BOOK_BODY" \
+    | grep -oE '(src|href)="[^"]+\.(js|css)(\?[^"]*)?"' \
     | sed -E 's/^(src|href)="//; s/"$//' \
     | sort -u)
 
@@ -338,7 +366,7 @@ else
     done <<< "$ASSET_URLS"
 fi
 
-rm -f "$HOME_BODY"
+rm -f "$HOME_BODY" "$BOOK_BODY"
 
 say "Summary"
 echo "  $HEAD_BEFORE -> $HEAD_AFTER" | tee -a "$LOG"

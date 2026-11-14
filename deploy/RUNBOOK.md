@@ -88,9 +88,15 @@ modal markup was present and correct, and all five Book Now controls on the
 site did nothing at all. Nothing in the logs; nothing in the smoke checks.
 
 `deploy.sh` now mirrors the tracked contents of `public/` into the document
-root on every deploy, and then asserts that every asset the homepage
-*references* returns 200 — because a 200 on `/` says nothing about whether the
-JavaScript that page depends on exists.
+root on every deploy, and then asserts that every asset the homepage and
+`/book` *reference* returns 200 — because a 200 on `/` says nothing about
+whether the JavaScript that page depends on exists.
+
+Since the redesign (Nov 2026) there is no booking modal: every Book control
+is a link to `/book`, and the funnel check looks for the controls on the
+homepage and for `id="book-app"` and `book.js` on `/book`. With online
+booking switched off in Booking & Hours, `/book` shows the closed message
+instead, and the check reports that rather than failing.
 
 Five paths are never copied: `index.php` (the customised bootstrap —
 overwriting it with the stock `public/index.php` took the site down on
