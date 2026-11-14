@@ -42,6 +42,16 @@ class BookingResource extends JsonResource
             'email'         => $this->email,
             'service'       => $this->service ? $this->service->name : 'N/A',
             'barber'        => $barberCell,
+            /*
+             * Who chose that barber. Blank for "any available barber" and for
+             * every booking taken before the column existed, which is the
+             * honest answer rather than a guess at one.
+             */
+            'assigned_by'   => match ($this->assigned_by) {
+                \App\Models\Booking::ASSIGNED_BY_MANAGER => 'Shop',
+                \App\Models\Booking::ASSIGNED_BY_CUSTOMER => 'Customer',
+                default => '',
+            },
             'date'          => $this->date?->format('Y-m-d'),
             'time'          => $this->time ? \Carbon\Carbon::parse($this->time)->format('H:i') : '',
             'created_at'    => $this->created_at->format('d-m-Y'),

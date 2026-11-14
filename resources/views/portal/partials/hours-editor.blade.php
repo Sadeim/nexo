@@ -35,7 +35,11 @@
         ));
 @endphp
 
-<div class="p-section-title">{{ $isSelf ? 'My hours' : $subject->name . ' — hours' }}</div>
+{{-- The hours screen's own heading already says this; Profile's does not,
+     because Profile is about several things. --}}
+@if ($showTitle ?? true)
+    <div class="p-section-title">{{ $isSelf ? 'My hours' : $subject->name . ' — hours' }}</div>
+@endif
 
 @if ($hoursError)
     <div class="p-error">{{ $errors->first($hoursError) }}</div>
@@ -46,8 +50,9 @@
      promise already made to a customer is point at it. --}}
 @if ($conflicts['count'] > 0)
     <div class="p-warn">
-        <strong>{{ $conflicts['count'] }} of {{ $isSelf ? 'your' : $whose }}
-            {{ \Illuminate\Support\Str::plural('booking', $conflicts['count']) }}
+        {{-- "1 of your bookings FALLS", "3 of your bookings FALL": after "one
+             of" the noun stays plural and only the verb moves. --}}
+        <strong>{{ $conflicts['count'] }} of {{ $isSelf ? 'your' : $whose }} bookings
             fall{{ $conflicts['count'] === 1 ? 's' : '' }} outside these hours.</strong>
         Nothing has been cancelled or moved — these still stand, and somebody has to ring the customer.
         <ul class="p-warn-list">

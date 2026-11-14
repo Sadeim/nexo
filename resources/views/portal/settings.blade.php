@@ -50,7 +50,7 @@
 
         @foreach (\App\Support\ScheduleForm::WEEK_ORDER as $index)
             @php $day = $week[$index]; @endphp
-            <div class="p-hrow">
+            <div class="p-hrow is-shop">
                 <div class="p-hrow-day">
                     {{ \App\Services\ShopSettings::WEEKDAY_NAMES[$index] }}
                 </div>

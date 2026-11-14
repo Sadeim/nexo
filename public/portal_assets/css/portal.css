@@ -1143,6 +1143,15 @@ body.is-plain .p-update {
     gap: 16px;
 }
 
+/*
+ * The shop's own hours row has no "Normally" select — it is day, two times,
+ * and a Closed box — so it needs its own columns. Shared ones left the time
+ * fields at about ninety pixels, which is narrower than a time input with a
+ * picker icon in it: "09:00 AM" rendered as "09:0".
+ */
+.v-desktop .p-hrow.is-shop { grid-template-columns: 200px 340px auto; }
+.v-desktop .p-hrow.is-shop .p-hrow-times { max-width: 340px; }
+
 .v-desktop .p-hrow-day { margin-bottom: 0; display: block; }
 .v-desktop .p-hrow-shop { display: block; white-space: normal; }
 .v-desktop .p-hrow-mode { margin-bottom: 0; }

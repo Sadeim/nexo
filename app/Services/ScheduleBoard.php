@@ -152,6 +152,45 @@ class ScheduleBoard
     }
 
     /**
+     * The fortnight for several barbers at once — the dashboard's grid.
+     *
+     * Built out of stripFor(), so a cell in the grid and a chip in the
+     * portal's strip are the same answer by construction. The roster behind
+     * it is memoised per date, so fourteen days for six barbers is fourteen
+     * roster loads rather than eighty-four.
+     *
+     * @param  iterable<Employee>  $employees
+     * @return array{dates: array<int, array{date:string, day:string, number:string}>, rows: array<int, array{employee: Employee, days: array, weekly: array}>}
+     */
+    public function gridFor(iterable $employees, int $days = ScheduleForm::STRIP_DAYS): array
+    {
+        $rows = [];
+        $dates = [];
+
+        foreach ($employees as $employee) {
+            $strip = $this->stripFor($employee, $days);
+
+            if ($dates === []) {
+                $dates = array_map(fn (array $day) => [
+                    'date' => $day['date'],
+                    'day' => $day['day'],
+                    'number' => $day['number'],
+                ], $strip);
+            }
+
+            $rows[] = [
+                'employee' => $employee,
+                'days' => $strip,
+                // Their ordinary week, so the grid can say what the fortnight
+                // is a variation on rather than only showing the variation.
+                'weekly' => $this->weeklyFor($employee),
+            ];
+        }
+
+        return ['dates' => $dates, 'rows' => $rows];
+    }
+
+    /**
      * "9:00 AM – 7:00 PM", or null when they are not in.
      *
      * This is the line at the top of a barber's Today and in the header of

@@ -12,5 +12,5 @@
         </div>
     @endunless
 
-    @include('portal.partials.hours-editor')
+    @include('portal.partials.hours-editor', ['showTitle' => false])
 @endsection

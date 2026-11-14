@@ -762,6 +762,20 @@
                             <span class="menu-title">Employees (POS)</span>
                         </a>
                     </div>
+                    {{-- The barbers' fortnight. Beside Employees because that is
+                         where the owner already goes to think about people
+                         rather than about bookings. --}}
+                    <div class="menu-item">
+                        <a class="menu-link {{ $is_active == 'schedule' ? 'active' : '' }}"
+                            href="{{ route('admin.schedule.index') }}">
+                            <span class="menu-icon">
+                                <span class="svg-icon svg-icon-2">
+                                    <i class="fa-solid fa-calendar-week"></i>
+                                </span>
+                            </span>
+                            <span class="menu-title">Schedule</span>
+                        </a>
+                    </div>
                     <div class="menu-item">
                         <a class="menu-link {{ $is_active == 'pos_services' ? 'active' : '' }}"
                             href="{{ route('admin.pos_services.index') }}">
@@ -839,6 +853,22 @@
                 @endif
 
                 @if (auth()->user()->can('view_settings'))
+                    {{-- Booking & Hours: the shop's opening hours, the booking
+                         dials and the holiday list. The same form the portal's
+                         Settings screen renders, from one definition — see
+                         App\Support\ScheduleForm. --}}
+                    <div class="menu-item">
+                        <a class="menu-link {{ $is_active == 'booking_settings' ? 'active' : '' }}"
+                            href="{{ route('admin.booking_settings.index') }}">
+                            <span class="menu-icon">
+                                <span class="svg-icon svg-icon-2">
+                                    <i class="fa-solid fa-clock"></i>
+                                </span>
+                            </span>
+                            <span class="menu-title">Booking &amp; Hours</span>
+                        </a>
+                    </div>
+
                     <div class="menu-item menu-accordion {{ $is_active_parent == 'settings' ? 'here show' : '' }}">
                         <span class="menu-link {{ $is_active == 'settings' ? 'active' : '' }}">
                             <span class="menu-icon">

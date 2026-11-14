@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BlogController;
 use App\Http\Controllers\Admin\BookingController;
+use App\Http\Controllers\Admin\BookingSettingController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\ContactController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Admin\MenuItemController;
 use App\Http\Controllers\Admin\NewsletterController;
 use App\Http\Controllers\Admin\ReasonController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SectionController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
@@ -185,6 +187,39 @@ Route::group(['middleware' => ['auth:admin', 'admin', 'admin.role'], 'prefix' =>
         Route::get('data/datatables', [RoleController::class, 'datatable'])->name('datatable');
     });
     /* ------------------------------------- Role Routes --------------------------------- */
+
+    /* ------------------------------------- Booking & Hours ---------------------------------
+     |
+     | The shop's opening hours, the six booking dials and the holiday list.
+     | The SAME form the portal's manager Settings screen renders, from the
+     | same definition and through the same validator and writer — see
+     | App\Support\ScheduleForm and App\Services\ScheduleWriter.
+     */
+    Route::group(['prefix' => 'booking-settings', 'as' => 'booking_settings.'], function () {
+        Route::get('/',  [BookingSettingController::class, 'index'])->name('index');
+        Route::post('/', [BookingSettingController::class, 'update'])->name('update');
+        Route::post('closures', [BookingSettingController::class, 'storeClosure'])->name('closures.store');
+        Route::delete('closures/{closure}', [BookingSettingController::class, 'destroyClosure'])
+            ->whereNumber('closure')
+            ->name('closures.destroy');
+    });
+
+    /* ------------------------------------- Employees → Schedule ---------------------------------
+     |
+     | The fortnight for every barber, and one barber's hours in detail. Same
+     | read model as the portal's 14-day strip, same shared form requests.
+     |
+     | The POSTs are declared before the parameterised GET: otherwise
+     | /admin/schedule/weekly resolves as "the employee whose id is 'weekly'".
+     */
+    Route::group(['prefix' => 'schedule', 'as' => 'schedule.'], function () {
+        Route::get('/', [ScheduleController::class, 'index'])->name('index');
+        Route::post('weekly', [ScheduleController::class, 'saveWeekly'])->name('weekly');
+        Route::post('day', [ScheduleController::class, 'saveDay'])->name('day');
+        Route::get('{employee}', [ScheduleController::class, 'show'])
+            ->whereNumber('employee')
+            ->name('show');
+    });
 
     /* ------------------------------------- Settings Routes --------------------------------- */
     Route::group(['prefix' => 'settings', 'as' => 'settings.'], function () {

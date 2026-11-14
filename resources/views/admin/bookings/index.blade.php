@@ -82,6 +82,7 @@
                                                 <th>Email</th>
                                                 <th>Service</th>
                                                 <th>Barber</th>
+                                                <th>Chosen by</th>
                                                 <th>Date</th>
                                                 <th>Time</th>
                                                 <th>{{ __('admin.form.created_at') }}</th>
@@ -121,6 +122,7 @@
             { data: 'email' },
             { data: 'service' },
             { data: 'barber' },
+            { data: 'assigned_by' },
             { data: 'date' },
             { data: 'time' },
             { data: 'created_at' },
@@ -128,7 +130,10 @@
         ];
         window.columnDefs = [
             { targets: 0, orderable: false, sorting: false },
+            // 4 is the barber dropdown, 5 the "Chosen by" it writes. Neither
+            // sorts: one is a <select> and the other is derived from it.
             { targets: 4, orderable: false, sorting: false },
+            { targets: 5, orderable: false, sorting: false },
             { targets: -1, orderable: false },
         ];
     </script>
