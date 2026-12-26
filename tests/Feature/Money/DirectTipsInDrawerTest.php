@@ -561,6 +561,7 @@ class DirectTipsInDrawerTest extends TestCase
             'last_slot_offset_minutes' => 20,
             'max_advance_days' => 14,
             'min_lead_minutes' => 0,
+            'pos_min_minutes_between_orders' => 20,
             'online_booking_enabled' => '1',
             'closed_message' => 'Call the shop.',
             'week' => $week,

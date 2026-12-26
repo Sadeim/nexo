@@ -10,6 +10,7 @@ use App\Models\PosApiToken;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Models\PosService;
+use App\Services\PosOrderLock;
 use App\Support\PosSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -155,6 +156,12 @@ class PosApiController extends Controller
             'items.*.is_custom' => 'nullable|boolean',
         ]);
 
+        // The duplicate-order lock: no second sale for the same barber within
+        // the shop's minutes, unless a manager's PIN came with this request.
+        if ($refusal = app(PosOrderLock::class)->refuse($request, (int) $data['employee_id'])) {
+            return $refusal;
+        }
+
         $admin = $request->attributes->get('pos_admin');
 
         $subtotal = 0;
@@ -205,6 +212,8 @@ class PosApiController extends Controller
                 'message' => 'Failed to save order. Please try again.',
             ], 500);
         }
+
+        app(PosOrderLock::class)->recordOverride($request, $order);
 
         if (!empty($order->customer_email)) {
             $this->sendReceiptMail($order->fresh(['items', 'employee']));

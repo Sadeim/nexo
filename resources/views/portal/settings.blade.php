@@ -90,6 +90,19 @@
                                @checked(old($key, $values[$key]))>
                         {{ $field['label'] }}
                     </label>
+                @elseif ($field['type'] === 'pin')
+                    {{-- Write-only: never a value, not even old(). --}}
+                    <label class="p-label" for="set-{{ $key }}">{{ $field['label'] }}</label>
+                    <input class="p-input @error($key) p-input-invalid @enderror"
+                           type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"
+                           id="set-{{ $key }}" name="{{ $key }}" maxlength="8"
+                           placeholder="{{ $values[$key.'_set'] ? 'A PIN is set — type a new one to change it' : 'No PIN set yet' }}">
+                    @if ($values[$key.'_set'])
+                        <label class="p-check">
+                            <input type="checkbox" name="{{ $key }}_clear" value="1">
+                            Remove the PIN
+                        </label>
+                    @endif
                 @elseif ($field['type'] === 'textarea')
                     <label class="p-label" for="set-{{ $key }}">{{ $field['label'] }}</label>
                     <textarea class="p-input @error($key) p-input-invalid @enderror"

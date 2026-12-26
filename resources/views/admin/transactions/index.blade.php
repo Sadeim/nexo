@@ -18,6 +18,13 @@
                     </div>
                 </div>
 
+                @if (session('success'))
+                    <div class="alert alert-success">{{ session('success') }}</div>
+                @endif
+                @if ($errors->any())
+                    <div class="alert alert-danger">{{ $errors->first() }}</div>
+                @endif
+
                 {{-- Filters --}}
                 <div class="card card-flush mb-5">
                     <div class="card-body py-5">
@@ -135,7 +142,24 @@
                                                 {{ $o->created_at?->timezone(config('app.timezone'))->format('Y-m-d') }}
                                                 <div class="fs-8">{{ $o->created_at?->timezone(config('app.timezone'))->format('g:i A') }}</div>
                                             </td>
-                                            <td class="text-nowrap">{{ $o->employee->name ?? '—' }}</td>
+                                            @php
+                                                $moves = $o->audits->where('field', \App\Models\PosOrderAudit::FIELD_EMPLOYEE);
+                                                $override = $o->audits->firstWhere('field', \App\Models\PosOrderAudit::FIELD_OVERRIDE);
+                                                $movedTitle = $moves->map(fn ($a) => 'Was '
+                                                    . ($employeeNames[$a->old_value] ?? '—') . ' → ' . ($employeeNames[$a->new_value] ?? '—')
+                                                    . ' · by ' . ($a->admin->name ?? $a->admin->email ?? 'an admin')
+                                                    . ' · ' . $a->created_at?->timezone(config('app.timezone'))->format('n/j g:i A'))->implode("\n");
+                                            @endphp
+                                            <td class="text-nowrap">
+                                                {{ $o->employee->name ?? '—' }}
+                                                @if ($moves->isNotEmpty())
+                                                    <span class="badge badge-light-warning fs-9 ms-1" title="{{ $movedTitle }}" data-edited>edited</span>
+                                                @endif
+                                                @if ($override)
+                                                    <span class="badge badge-light-danger fs-9 ms-1" data-override
+                                                          title="Rung up inside the duplicate-order lock with the manager PIN{{ $override->old_value ? ' · last sale #' . $override->old_value : '' }} · {{ $override->created_at?->timezone(config('app.timezone'))->format('n/j g:i A') }}">override</span>
+                                                @endif
+                                            </td>
                                             <td class="text-nowrap text-muted">{{ $o->admin->name ?? $o->admin->email ?? '—' }}</td>
                                             <td style="min-width: 200px;">
                                                 @if ($o->is_tip_only)
@@ -184,7 +208,12 @@
                                             <td class="text-center">
                                                 <span class="badge {{ $methodClass }} text-uppercase">{{ $o->payment_method }}</span>
                                             </td>
-                                            <td class="text-end">
+                                            <td class="text-end text-nowrap">
+                                                <button type="button" class="btn btn-sm btn-light-primary"
+                                                        data-bs-toggle="modal" data-bs-target="#reassignModal"
+                                                        data-action="{{ route('admin.transactions.employee', $o->id) }}"
+                                                        data-order-number="{{ $o->order_number }}"
+                                                        data-employee-id="{{ $o->employee_id }}">Edit</button>
                                                 <a href="{{ route('admin.pos_orders.show', $o->id) }}" class="btn btn-sm btn-light">View</a>
                                             </td>
                                         </tr>
@@ -208,4 +237,45 @@
             </div>
         </div>
     </div>
+
+    {{-- Reassign: the employee is the only thing on a rung-up sale that can change. --}}
+    <div class="modal fade" id="reassignModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" action="" class="modal-content" id="reassignForm">
+                @csrf
+                @method('PUT')
+                <div class="modal-header">
+                    <h5 class="modal-title">Order #<span id="ra_order_number"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="fs-6 fw-semibold mb-2" for="ra_employee_id">Employee</label>
+                    <select name="employee_id" id="ra_employee_id" class="form-select" required>
+                        @foreach ($activeEmployees as $emp)
+                            <option value="{{ $emp->id }}">{{ $emp->name }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">
+                        Only the employee changes. The amount, tip, payment method and time stay as rung up;
+                        commission and balances follow. The change is recorded with your name.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.getElementById('reassignModal').addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            document.getElementById('reassignForm').action = btn.dataset.action;
+            document.getElementById('ra_order_number').textContent = btn.dataset.orderNumber;
+            document.getElementById('ra_employee_id').value = btn.dataset.employeeId;
+        });
+    </script>
+@endpush

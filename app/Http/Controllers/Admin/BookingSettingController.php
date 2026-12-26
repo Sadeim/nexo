@@ -38,7 +38,7 @@ class BookingSettingController extends Controller
     {
         return view('admin.booking_settings.index', [
             'fields' => ScheduleForm::settingFields(),
-            'values' => $this->shop->all(),
+            'values' => $this->shop->formValues(),
             'week' => $this->shop->weekForForm(),
             'order' => ScheduleForm::WEEK_ORDER,
             'closures' => $this->shop->closures(),

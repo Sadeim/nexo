@@ -81,6 +81,9 @@ Route::group(['middleware' => ['auth:admin', 'admin', 'admin.role'], 'prefix' =>
 
     /* ------------------------------------- Transactions (full POS ledger) --------------------------------- */
     Route::get('transactions', [TransactionsController::class, 'index'])->name('transactions.index');
+    // The one edit allowed on a rung-up sale: who it belongs to. Audited.
+    Route::put('transactions/{id}/employee', [TransactionsController::class, 'updateEmployee'])
+        ->whereNumber('id')->name('transactions.employee');
 
     /* ------------------------------------- Employees (POS "who served") --------------------------------- */
     Route::group(['prefix' => 'employees', 'as' => 'employees.'], function () {

@@ -127,6 +127,47 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- Everything changed after it was rung up (pos_order_audits). --}}
+                <div class="card card-flush mt-5" id="history">
+                    <div class="card-header"><h3 class="card-title">History</h3></div>
+                    <div class="card-body pt-0">
+                        @if ($order->audits->isEmpty())
+                            <div class="text-muted fs-7">Unchanged since it was rung up.</div>
+                        @else
+                            <table class="table align-middle table-row-dashed fs-7 gy-3 mb-0">
+                                <tbody>
+                                    @foreach ($order->audits as $audit)
+                                        <tr>
+                                            <td class="text-nowrap text-muted" style="width: 1%;">
+                                                {{ $audit->created_at?->timezone(config('app.timezone'))->format('n/j/Y g:i A') }}
+                                            </td>
+                                            <td>
+                                                @if ($audit->field === \App\Models\PosOrderAudit::FIELD_EMPLOYEE)
+                                                    Employee changed from
+                                                    <strong>{{ $employeeNames[$audit->old_value] ?? '—' }}</strong>
+                                                    to <strong>{{ $employeeNames[$audit->new_value] ?? '—' }}</strong>
+                                                @elseif ($audit->field === \App\Models\PosOrderAudit::FIELD_OVERRIDE)
+                                                    <span class="badge badge-light-danger">override</span>
+                                                    Rung up inside the duplicate-order lock with the manager PIN
+                                                    @if ($audit->old_value) (the barber's last sale was #{{ $audit->old_value }}) @endif
+                                                @else
+                                                    {{ $audit->field }}: {{ $audit->old_value ?? '—' }} → {{ $audit->new_value ?? '—' }}
+                                                @endif
+                                                @if ($audit->reason && $audit->field !== \App\Models\PosOrderAudit::FIELD_OVERRIDE)
+                                                    <div class="text-muted fs-8">{{ $audit->reason }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="text-nowrap text-end text-muted">
+                                                {{ $audit->admin->name ?? $audit->admin->email ?? ($audit->field === \App\Models\PosOrderAudit::FIELD_OVERRIDE ? 'Tablet · PIN' : '—') }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
     </div>

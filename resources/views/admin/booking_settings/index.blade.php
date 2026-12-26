@@ -118,6 +118,20 @@
                                                        name="{{ $key }}" @checked(old($key, $values[$key]))>
                                                 <span class="form-check-label fs-6 fw-semibold">{{ $field['label'] }}</span>
                                             </label>
+                                        @elseif ($field['type'] === 'pin')
+                                            {{-- Write-only: never a value, not even old(). --}}
+                                            <label class="fs-6 fw-semibold mb-2" for="set-{{ $key }}">{{ $field['label'] }}</label>
+                                            <input type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"
+                                                   class="form-control @error($key) is-invalid @enderror"
+                                                   id="set-{{ $key }}" name="{{ $key }}" maxlength="8"
+                                                   placeholder="{{ $values[$key.'_set'] ? 'A PIN is set — type a new one to change it' : 'No PIN set yet' }}">
+                                            @error($key)<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                            @if ($values[$key.'_set'])
+                                                <label class="form-check form-check-custom mt-3">
+                                                    <input class="form-check-input" type="checkbox" value="1" name="{{ $key }}_clear">
+                                                    <span class="form-check-label fs-7">Remove the PIN</span>
+                                                </label>
+                                            @endif
                                         @elseif ($field['type'] === 'textarea')
                                             <label class="fs-6 fw-semibold mb-2" for="set-{{ $key }}">{{ $field['label'] }}</label>
                                             <textarea class="form-control @error($key) is-invalid @enderror"

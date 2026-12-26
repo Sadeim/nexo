@@ -22,6 +22,26 @@ owner. Before anyone else is given dashboard access:
 
 Agreed 14 Nov 2026.
 
+## Introduce an `edit_pos_orders` permission
+
+Moving a sale to another employee (Transactions → Edit, `PUT
+admin/transactions/{id}/employee`) and the duplicate-order lock's manager PIN
+(Booking & Hours) carry no `permission:` middleware either: there is no
+`edit_pos_orders` permission yet, so they sit behind the same `admin.role`
+gate as every dashboard route and the other POS screens. Every reassignment is
+written to `pos_order_audits` with the admin who made it. When dashboard access
+is widened, add `edit_pos_orders` alongside `manage_schedule` (same steps: a
+migration that creates it and grants it, `permission:edit_pos_orders` on the
+route, the Edit button shown only to those who hold it).
+
+The tablet's own reassign and delete (`PATCH`/`DELETE api/pos/v1/orders/{id}`)
+are behind `config('nexo_pos.edit_order_pin')`, which falls back to a PIN
+written in the code when the setting is absent; they write no audit row. Worth
+moving onto the hashed manager PIN and `pos_order_audits` with the next app
+update.
+
+Noted 26 Dec 2026.
+
 ## Sync hours and reviews from Google daily
 
 Google Business Profile is the source of truth for opening hours and for the

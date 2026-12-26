@@ -8,6 +8,7 @@ use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Services\NexoPos\Payment\Exceptions\PlutoPayException;
 use App\Services\NexoPos\Payment\PlutoPayClient;
+use App\Services\PosOrderLock;
 use App\Support\PosSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,12 @@ class CardPaymentController extends Controller
             return $this->driveAndRespond($existing, $data['reader_id'] ?? null);
         }
 
+        // The duplicate-order lock — after the replay, so a tablet retrying
+        // its own card sale is never held up by that same sale.
+        if ($refusal = app(PosOrderLock::class)->refuse($request, (int) $data['employee_id'])) {
+            return $refusal;
+        }
+
         try {
             $order = DB::transaction(function () use ($data, $admin, $subtotal, $amountCents, $cardFee, $chargeable) {
                 $order = PosOrder::create([
@@ -137,6 +144,8 @@ class CardPaymentController extends Controller
             // Lost the race on the unique key — reuse the winner's row.
             $order = PosOrder::where('idempotency_key', $data['idempotency_key'])->firstOrFail();
         }
+
+        app(PosOrderLock::class)->recordOverride($request, $order);
 
         return $this->driveAndRespond($order, $data['reader_id'] ?? null);
     }

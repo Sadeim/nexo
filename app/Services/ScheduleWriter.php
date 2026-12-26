@@ -15,6 +15,7 @@ use App\Support\ScheduleForm;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * EVERY WRITE TO THE SCHEDULE GOES THROUGH HERE.
@@ -65,6 +66,19 @@ class ScheduleWriter
                 // A checkbox is absent when it is off, so its absence is the
                 // value — not a reason to leave the old one in place.
                 $dials[$key] = (bool) ($data[$key] ?? false);
+
+                continue;
+            }
+
+            if ($field['type'] === 'pin') {
+                // Write-only. "Remove" empties it; new digits replace it,
+                // hashed — the digits themselves are never stored; an empty
+                // box leaves the current one alone.
+                if (! empty($data[$key.'_clear'])) {
+                    $dials[$key] = '';
+                } elseif (filled($data[$key] ?? null)) {
+                    $dials[$key] = Hash::make((string) $data[$key]);
+                }
 
                 continue;
             }

@@ -107,7 +107,7 @@ class ScheduleController extends Controller
 
         return view('portal.settings', [
             'fields' => ScheduleForm::settingFields(),
-            'values' => $this->shop->all(),
+            'values' => $this->shop->formValues(),
             'week' => $this->shop->weekForForm(),
             'closures' => $this->shop->closures(),
             'conflicts' => $this->conflicts->forShop(),

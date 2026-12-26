@@ -145,6 +145,12 @@ class PosOrder extends Model
         return $this->belongsTo(Admin::class);
     }
 
+    /** Changes made after it was rung up, and lock overrides — oldest first. */
+    public function audits()
+    {
+        return $this->hasMany(PosOrderAudit::class, 'order_id')->orderBy('id');
+    }
+
     public static function generateOrderNumber(): string
     {
         do {

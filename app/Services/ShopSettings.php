@@ -8,6 +8,7 @@ use App\Models\ShopClosure;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -49,6 +50,14 @@ class ShopSettings
         // barber's pocket (false — how the reports worked before December
         // 2026)? EmployeeEarningsService is the one reader.
         'direct_tips_in_drawer' => true,
+        // The tablet's duplicate-order lock (App\Services\PosOrderLock): no
+        // second sale for the same barber within this many minutes unless a
+        // manager enters the PIN. 0 switches the lock off.
+        'pos_min_minutes_between_orders' => 20,
+        // That PIN — a bcrypt hash, never the digits, and never sent to a
+        // screen (formValues() leaves it out). Empty means none is set, and
+        // then nothing can override the lock.
+        'pos_override_pin' => '',
     ];
 
     /**
@@ -86,6 +95,7 @@ class ShopSettings
         'last_slot_offset_minutes' => [0, 120],
         'max_advance_days' => [1, 90],
         'min_lead_minutes' => [0, 10080],
+        'pos_min_minutes_between_orders' => [0, 240],
     ];
 
     public const CACHE_KEY = 'shop.settings';
@@ -157,6 +167,40 @@ class ShopSettings
     public function directTipsInDrawer(): bool
     {
         return (bool) $this->all()['direct_tips_in_drawer'];
+    }
+
+    /** Minutes between two sales for the same barber; 0 means no lock. */
+    public function posMinMinutesBetweenOrders(): int
+    {
+        return $this->bounded('pos_min_minutes_between_orders');
+    }
+
+    public function hasPosOverridePin(): bool
+    {
+        return (string) $this->all()['pos_override_pin'] !== '';
+    }
+
+    /** Whether $pin is the manager PIN. Always false when none is set. */
+    public function posOverridePinMatches(?string $pin): bool
+    {
+        $hash = (string) $this->all()['pos_override_pin'];
+
+        return $hash !== '' && $pin !== null && $pin !== '' && Hash::check($pin, $hash);
+    }
+
+    /**
+     * The dials as a settings screen may show them: everything except the
+     * PIN's hash, which never leaves the server, and whether one is set.
+     *
+     * @return array<string, mixed>
+     */
+    public function formValues(): array
+    {
+        $values = $this->all();
+        $values['pos_override_pin_set'] = $values['pos_override_pin'] !== '';
+        $values['pos_override_pin'] = '';
+
+        return $values;
     }
 
     public function closedMessage(): string

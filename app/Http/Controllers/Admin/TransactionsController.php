@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\Employee;
+use App\Models\PosOrder;
+use App\Models\PosOrderAudit;
 use App\Services\EmployeeEarningsService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * One page showing every field of every POS sale — the full ledger, as
@@ -34,7 +38,7 @@ class TransactionsController extends Controller
         [$from, $to] = $this->parseRange($request, defaultDays: 29);
 
         $query = $this->earnings->orders($from, $to)
-            ->with(['items', 'employee', 'admin']);
+            ->with(['items', 'employee', 'admin', 'audits.admin']);
 
         if ($request->filled('employee_id')) {
             $query->where('employee_id', $request->employee_id);
@@ -80,9 +84,59 @@ class TransactionsController extends Controller
             'directTipsInDrawer' => $this->earnings->directTipsInDrawer(),
             'from'      => $from,
             'to'        => $to,
-            'employees' => Employee::orderBy('name')->get(['id', 'name']),
+            'employees' => $employees = Employee::orderBy('name')->get(['id', 'name']),
+            // Audit rows hold employee ids; the row's "edited" hover names them.
+            'employeeNames' => $employees->pluck('name', 'id')->mapWithKeys(fn ($name, $id) => [(string) $id => $name]),
+            // Who a sale can be moved to.
+            'activeEmployees' => Employee::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'cashiers'  => Admin::orderBy('name')->get(['id', 'name', 'email']),
         ]);
+    }
+
+    /**
+     * Move a sale to another employee — the one thing about a rung-up sale
+     * the dashboard may change. The amount, tip, method and time stay as the
+     * tablet recorded them.
+     *
+     * Commission, tips and balances follow on their own: every report reads
+     * employee_id live through EmployeeEarningsService. The change is written
+     * to pos_order_audits — who, from whom, to whom, when — and shown on the
+     * row and on the order's page. A moved sale no longer counts towards the
+     * tablet's duplicate-order lock for anyone (PosOrderLock).
+     */
+    public function updateEmployee(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'employee_id' => ['required', 'integer', Rule::exists('employees', 'id')->where('is_active', true)],
+        ], [
+            'employee_id.exists' => 'Choose an active employee.',
+        ]);
+
+        $order = PosOrder::findOrFail($id);
+        $from = $order->employee_id !== null ? (int) $order->employee_id : null;
+        $to = (int) $data['employee_id'];
+
+        if ($from === $to) {
+            return back()->with('success', 'Order #'.$order->order_number.' is already with that employee — nothing changed.');
+        }
+
+        DB::transaction(function () use ($order, $from, $to) {
+            $order->forceFill(['employee_id' => $to])->save();
+
+            PosOrderAudit::create([
+                'order_id' => $order->id,
+                'field' => PosOrderAudit::FIELD_EMPLOYEE,
+                'old_value' => $from !== null ? (string) $from : null,
+                'new_value' => (string) $to,
+                'admin_id' => auth('admin')->id(),
+            ]);
+        });
+
+        $names = Employee::whereIn('id', array_filter([$from, $to]))->pluck('name', 'id');
+
+        return back()->with('success', 'Order #'.$order->order_number.' moved from '
+            .($from !== null ? ($names[$from] ?? 'employee #'.$from) : 'nobody')
+            .' to '.($names[$to] ?? 'employee #'.$to).'.');
     }
 
     /**

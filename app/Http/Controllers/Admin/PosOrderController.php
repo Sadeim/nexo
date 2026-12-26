@@ -45,7 +45,14 @@ class PosOrderController extends Controller
 
     public function show($id)
     {
-        $order = PosOrder::with(['items.service', 'employee', 'admin'])->findOrFail($id);
-        return view('admin.pos_orders.show', compact('order'));
+        $order = PosOrder::with(['items.service', 'employee', 'admin', 'audits.admin'])->findOrFail($id);
+
+        // Audit rows hold employee ids; the history names them.
+        $employeeNames = \App\Models\Employee::whereIn('id', $order->audits
+            ->where('field', \App\Models\PosOrderAudit::FIELD_EMPLOYEE)
+            ->flatMap(fn ($a) => [$a->old_value, $a->new_value])->filter()->unique()->all())
+            ->pluck('name', 'id');
+
+        return view('admin.pos_orders.show', compact('order', 'employeeNames'));
     }
 }

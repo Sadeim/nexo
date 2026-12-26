@@ -86,6 +86,19 @@ class ScheduleForm
                 'help' => 'Shown on the booking page while online booking is switched off.',
                 'type' => 'textarea',
             ],
+            'pos_min_minutes_between_orders' => [
+                'label' => 'Minutes between two sales for one barber',
+                'help' => 'The tablet will not ring up a second sale for the same barber this soon after the last one — it is almost always the same haircut entered twice. A manager can let one through with the PIN below. Tips with no service are never held up. 0 switches this off.',
+                'type' => 'number',
+                'suffix' => 'minutes',
+                'min' => $limits['pos_min_minutes_between_orders'][0],
+                'max' => $limits['pos_min_minutes_between_orders'][1],
+            ],
+            'pos_override_pin' => [
+                'label' => 'Manager PIN',
+                'help' => 'Lets a sale through on the tablet inside the minutes above. 4 to 8 digits. It is stored scrambled and never shown again — leave the box empty to keep the current one.',
+                'type' => 'pin',
+            ],
             'direct_tips_in_drawer' => [
                 'label' => 'Direct tips go in the drawer',
                 'help' => 'A tip with no service, or a cash tip on a card-paid service. On: it goes in the drawer like any cash — it counts in Cash In, and the shop owes it to the barber with their other tips. Off: the barber keeps it on the spot, and it is taken off what the shop owes them.',
@@ -103,8 +116,15 @@ class ScheduleForm
             $rules[$key] = match ($field['type']) {
                 'number' => ['required', 'integer', 'between:'.$field['min'].','.$field['max']],
                 'toggle' => ['nullable', 'boolean'],
+                // Write-only: empty keeps the current PIN.
+                'pin' => ['nullable', 'digits_between:4,8'],
                 default => ['required', 'string', 'max:500'],
             };
+
+            if ($field['type'] === 'pin') {
+                // The pin field's companion: "remove the PIN".
+                $rules[$key.'_clear'] = ['nullable', 'boolean'];
+            }
         }
 
         return $rules;
