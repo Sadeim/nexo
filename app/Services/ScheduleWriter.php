@@ -60,8 +60,8 @@ class ScheduleWriter
 
         $dials = [];
 
-        foreach (array_keys(ScheduleForm::settingFields()) as $key) {
-            if ($key === 'online_booking_enabled') {
+        foreach (ScheduleForm::settingFields() as $key => $field) {
+            if ($field['type'] === 'toggle') {
                 // A checkbox is absent when it is off, so its absence is the
                 // value — not a reason to leave the old one in place.
                 $dials[$key] = (bool) ($data[$key] ?? false);

@@ -86,6 +86,11 @@ class ScheduleForm
                 'help' => 'Shown on the booking page while online booking is switched off.',
                 'type' => 'textarea',
             ],
+            'direct_tips_in_drawer' => [
+                'label' => 'Direct tips go in the drawer',
+                'help' => 'A tip with no service, or a cash tip on a card-paid service. On: it goes in the drawer like any cash — it counts in Cash In, and the shop owes it to the barber with their other tips. Off: the barber keeps it on the spot, and it is taken off what the shop owes them.',
+                'type' => 'toggle',
+            ],
         ];
     }
 

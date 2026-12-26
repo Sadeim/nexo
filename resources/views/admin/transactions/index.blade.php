@@ -10,6 +10,11 @@
                     <div class="text-muted fs-8 mt-1">
                         Every field of every <strong>settled</strong> sale taken on the POS tablet.
                         Card payments that never cleared are excluded from this list and from every total.
+                        @if ($directTipsInDrawer)
+                            Direct tips go in the drawer, so they are part of Total.
+                        @else
+                            Direct tips are kept by the barber, so they are not part of Total.
+                        @endif
                     </div>
                 </div>
 
@@ -135,7 +140,11 @@
                                             <td style="min-width: 200px;">
                                                 @if ($o->is_tip_only)
                                                     <span class="badge badge-light-dark">DIRECT TIP</span>
-                                                    <div class="fs-9 text-muted">handed to the employee, not through the drawer</div>
+                                                    @if ($directTipsInDrawer)
+                                                        <div class="fs-9 text-muted">{{ $o->payment_method }} tip, no service</div>
+                                                    @else
+                                                        <div class="fs-9 text-muted">handed to the employee, not through the drawer</div>
+                                                    @endif
                                                 @endif
                                                 @forelse ($o->items as $item)
                                                     <div class="d-flex justify-content-between gap-3">
@@ -163,7 +172,15 @@
                                             <td class="text-end text-nowrap text-success">
                                                 {{ (float) $o->tip > 0 ? '$' . number_format((float) $o->tip, 2) : '—' }}
                                             </td>
-                                            <td class="text-end text-nowrap fw-bold">${{ number_format((float) $o->total, 2) }}</td>
+                                            @if ($o->is_tip_only && ! $directTipsInDrawer)
+                                                {{-- Pocketed by the barber: shown, but not part of Total. --}}
+                                                <td class="text-end text-nowrap text-muted" title="Kept by the barber on the spot — not counted in Total">
+                                                    ${{ number_format((float) $o->total, 2) }}
+                                                    <div class="fs-9">not in Total</div>
+                                                </td>
+                                            @else
+                                                <td class="text-end text-nowrap fw-bold">${{ number_format((float) $o->total, 2) }}</td>
+                                            @endif
                                             <td class="text-center">
                                                 <span class="badge {{ $methodClass }} text-uppercase">{{ $o->payment_method }}</span>
                                             </td>

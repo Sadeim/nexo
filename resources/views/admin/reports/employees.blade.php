@@ -36,6 +36,13 @@
                         <div class="text-muted fs-8 mt-3">
                             Showing sales from <strong>{{ $from->format('D, M j Y') }}</strong> to <strong>{{ $to->format('D, M j Y') }}</strong>
                             &nbsp;·&nbsp; Payments in the same range count against the balance.
+                            <br>
+                            @if ($directTipsInDrawer)
+                                Direct tips (no service, or cash on a card-paid service) go in the drawer: they are in Cash in, and owed to the barber like any tip.
+                            @else
+                                Direct tips are kept by the barber on the spot: earned, but not in Cash in, and taken off the balance.
+                            @endif
+                            <a href="{{ route('admin.booking_settings.index') }}" class="ms-1">Change</a>
                         </div>
                     </div>
                 </div>
@@ -68,17 +75,24 @@
                                     @forelse ($rows as $r)
                                         <tr>
                                             <td class="fw-bold">{{ $r['employee']->name }}</td>
-                                            <td class="text-center">{{ $r['orders_count'] }}</td>
+                                            <td class="text-center">{{ $r['orders'] }}</td>
                                             <td class="text-end">${{ number_format($r['subtotal'], 2) }}</td>
                                             <td class="text-end text-muted"
                                                 title="Surcharge collected on top of the services — kept by the shop, not part of commission">
-                                                {{ $r['card_fees'] > 0 ? '+$' . number_format($r['card_fees'], 2) : '—' }}
+                                                {{ $r['fees'] > 0 ? '+$' . number_format($r['fees'], 2) : '—' }}
                                             </td>
                                             <td class="text-end text-success">${{ number_format($r['tips'], 2) }}</td>
-                                            <td class="text-end text-muted"
-                                                title="Cash handed straight to the employee — already in their pocket, so it is not part of the balance owed">
-                                                {{ $r['direct_tips'] > 0 ? '−$' . number_format($r['direct_tips'], 2) : '—' }}
-                                            </td>
+                                            @if ($directTipsInDrawer)
+                                                <td class="text-end text-success"
+                                                    title="Cash tip, no service — in the drawer, so it is in Cash in and owed to the barber like any tip (already counted in Tips)">
+                                                    {{ $r['direct_tips'] > 0 ? '$' . number_format($r['direct_tips'], 2) : '—' }}
+                                                </td>
+                                            @else
+                                                <td class="text-end text-muted"
+                                                    title="Cash handed straight to the employee — already in their pocket, so it is not part of the balance owed">
+                                                    {{ $r['direct_tips'] > 0 ? '−$' . number_format($r['direct_tips'], 2) : '—' }}
+                                                </td>
+                                            @endif
                                             <td class="text-end bg-light-success">
                                                 ${{ number_format($r['cash_total'], 2) }}
                                                 @if ($r['cash_tips'] > 0)
@@ -140,12 +154,18 @@
                                         <td></td>
                                         <td class="text-end">${{ number_format($totals['subtotal'], 2) }}</td>
                                         <td class="text-end text-muted">
-                                            {{ $totals['card_fees'] > 0 ? '+$' . number_format($totals['card_fees'], 2) : '—' }}
+                                            {{ $totals['fees'] > 0 ? '+$' . number_format($totals['fees'], 2) : '—' }}
                                         </td>
                                         <td class="text-end text-success">${{ number_format($totals['tips'], 2) }}</td>
-                                        <td class="text-end text-muted">
-                                            {{ $totals['direct_tips'] > 0 ? '−$' . number_format($totals['direct_tips'], 2) : '—' }}
-                                        </td>
+                                        @if ($directTipsInDrawer)
+                                            <td class="text-end text-success">
+                                                {{ $totals['direct_tips'] > 0 ? '$' . number_format($totals['direct_tips'], 2) : '—' }}
+                                            </td>
+                                        @else
+                                            <td class="text-end text-muted">
+                                                {{ $totals['direct_tips'] > 0 ? '−$' . number_format($totals['direct_tips'], 2) : '—' }}
+                                            </td>
+                                        @endif
                                         <td class="text-end bg-light-success">${{ number_format($totals['cash_total'], 2) }}</td>
                                         <td class="text-end bg-light-warning">${{ number_format($totals['zelle_total'], 2) }}</td>
                                         <td class="text-end bg-light-info">${{ number_format($totals['card_total'], 2) }}</td>

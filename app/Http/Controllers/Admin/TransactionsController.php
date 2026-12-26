@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\Employee;
-use App\Models\PosOrder;
+use App\Services\EmployeeEarningsService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -27,17 +27,14 @@ class TransactionsController extends Controller
     /** Rows per page. */
     private const PER_PAGE = 50;
 
+    public function __construct(private readonly EmployeeEarningsService $earnings) {}
+
     public function index(Request $request)
     {
         [$from, $to] = $this->parseRange($request, defaultDays: 29);
 
-        $query = PosOrder::query()
-            ->settled()
-            ->with(['items', 'employee', 'admin'])
-            ->whereBetween('created_at', [
-                $from->copy()->startOfDay()->utc(),
-                $to->copy()->endOfDay()->utc(),
-            ]);
+        $query = $this->earnings->orders($from, $to)
+            ->with(['items', 'employee', 'admin']);
 
         if ($request->filled('employee_id')) {
             $query->where('employee_id', $request->employee_id);
@@ -58,29 +55,19 @@ class TransactionsController extends Controller
             });
         }
 
-        // Totals cover the WHOLE filtered set, not just the visible page.
-        // Standalone tips never reached the drawer, so they're summed apart
-        // from shop takings rather than folded into them.
-        $sums = (clone $query)
-            ->selectRaw('
-                COUNT(*)                                                       AS rows_all,
-                COALESCE(SUM(CASE WHEN is_tip_only = 0 THEN 1 ELSE 0 END), 0)  AS orders,
-                COALESCE(SUM(CASE WHEN is_tip_only = 0 THEN subtotal END), 0)      AS subtotal,
-                COALESCE(SUM(CASE WHEN is_tip_only = 0 THEN card_fee END), 0)      AS card_fee,
-                COALESCE(SUM(CASE WHEN is_tip_only = 0 THEN tip_remainder END), 0) AS tip_remainder,
-                COALESCE(SUM(CASE WHEN is_tip_only = 0 THEN tip END), 0)           AS tip,
-                COALESCE(SUM(CASE WHEN is_tip_only = 0 THEN total END), 0)         AS total,
-                COALESCE(SUM(CASE WHEN is_tip_only = 1 THEN tip END), 0)           AS direct_tips
-            ')
-            ->first();
+        // Totals cover the WHOLE filtered set, not just the visible page, and
+        // come from the one money source (EmployeeEarningsService), so they
+        // agree with Employee Payroll for the same range. "Total" is what came
+        // in through the shop — with direct tips in the drawer, those too.
+        $money = $this->earnings->totals($query);
 
         $totals = [
-            'orders'      => (int) ($sums->orders ?? 0),
-            'subtotal'    => (float) ($sums->subtotal ?? 0),
-            'fees'        => (float) ($sums->card_fee ?? 0) + (float) ($sums->tip_remainder ?? 0),
-            'tips'        => (float) ($sums->tip ?? 0),
-            'direct_tips' => (float) ($sums->direct_tips ?? 0),
-            'total'       => (float) ($sums->total ?? 0),
+            'orders'      => $money['orders'],
+            'subtotal'    => $money['subtotal'],
+            'fees'        => $money['fees'],
+            'tips'        => $money['service_tips'],
+            'direct_tips' => $money['direct_tips'],
+            'total'       => $money['total'],
         ];
 
         $orders = $query->orderByDesc('id')
@@ -90,6 +77,7 @@ class TransactionsController extends Controller
         return view('admin.transactions.index', [
             'orders'    => $orders,
             'totals'    => $totals,
+            'directTipsInDrawer' => $this->earnings->directTipsInDrawer(),
             'from'      => $from,
             'to'        => $to,
             'employees' => Employee::orderBy('name')->get(['id', 'name']),

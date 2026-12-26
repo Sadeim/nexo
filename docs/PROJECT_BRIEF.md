@@ -473,7 +473,7 @@ Hub at `GET admin/reports` → `admin.reports.index`. All three report actions c
 
 #### Sales — `GET admin/reports/sales` → [ReportsController::sales](app/Http/Controllers/Admin/ReportsController.php)
 
-Base set: `PosOrder::completedIn($from, $to)->where('is_tip_only', false)->get()` — loaded into memory, then aggregated with Collection methods.
+Base set: `PosOrder::completedIn($from, $to)`, aggregated in SQL by [EmployeeEarningsService](app/Services/EmployeeEarningsService.php) (one query for the totals, one grouped by `DATE(created_at)` for the days). With `direct_tips_in_drawer` on, `gross`, `cash`/`card`/`zelle` and `tips` include the direct tips (they went in the drawer); `orders`, the counts and `avg_ticket` are sales only. Off, direct tips are left out entirely — the figures below, as they were before December 2026.
 
 | Metric | Computation |
 |---|---|
@@ -504,27 +504,34 @@ Grouped by **name**, not `service_id` — so a renamed service splits into two r
 
 #### Cashiers — `GET admin/reports/cashiers`
 
-Settled non-tip orders grouped by `admin_id` in PHP. Per cashier: `orders`, `gross` (`SUM(total)`), `cash`/`zelle`/`card` splits, `fees` (`SUM(card_fee) + SUM(tip_remainder)`), `tips` (`SUM(tip)`). Sorted by `gross` descending.
+Settled orders grouped by `admin_id` in SQL (EmployeeEarningsService); with `direct_tips_in_drawer` on, the direct tips each cashier took count in their cash, gross and tips, but not in `orders`. Per cashier: `orders`, `gross` (`SUM(total)`), `cash`/`zelle`/`card` splits, `fees` (`SUM(card_fee) + SUM(tip_remainder)`), `tips` (`SUM(tip)`). Sorted by `gross` descending.
 
 ### 4.4 Payroll — `GET admin/reports/employees`
 
-[EmployeeReportController::index](app/Http/Controllers/Admin/EmployeeReportController.php). This is the screen the owner uses to decide what to pay. Per employee, over the range:
+[EmployeeReportController::index](app/Http/Controllers/Admin/EmployeeReportController.php). This is the screen the owner uses to decide what to pay. Since December 2026 every money report — Payroll, Transactions, Sales, Cashiers — reads from **one** place, [EmployeeEarningsService](app/Services/EmployeeEarningsService.php); the definitions below live there and nowhere else. Per employee, over the range:
 
 ```
 sales        = settled orders WHERE is_tip_only = 0
-direct_tips  = SUM(tip) WHERE is_tip_only = 1
+direct_tips  = SUM(tip) WHERE is_tip_only = 1     -- a tip with no service, or cash on a card-paid service
 subtotal     = SUM(sales.subtotal)
 tips         = SUM(tip) over ALL orders        (service tips + direct tips)
 fees         = SUM(sales.card_fee) + SUM(sales.tip_remainder)   -- shown, never in the commission base
 commission   = subtotal * (employee.commission_rate / 100)       -- Employee::commissionOn()
 earned       = commission + tips
 paid         = SUM(employee_payments.amount) WHERE paid_at IN range
-balance      = earned - direct_tips - paid
 ```
 
-The `- direct_tips` term is the subtle part: a standalone tip is already in the employee's pocket, so it counts as *earned* but must not inflate what the shop still **owes**.
+What happens to a direct tip is a shop setting, `direct_tips_in_drawer` (booking settings; dashboard *Booking & Hours* and the portal manager's *Settings*; default **on**):
 
-Also exposed: `cash_total`/`cash_tips`, `zelle_total`/`zelle_tips`, `card_total`/`card_tips` — how the money physically arrived, drawer versus bank.
+```
+on  (Nexo)  cash_in  = cash services + cash tips + cash direct tips
+            balance  = earned - paid                -- in the drawer, so the shop owes it like any tip
+            a card direct tip, if one exists, follows the card path exactly as a card tip does
+off         cash_in  = cash services + cash tips     -- direct tips in no payment-method column
+            balance  = earned - direct_tips - paid  -- pocketed on the spot: earned, not owed
+```
+
+Off is exactly the rule before December 2026 (tested for parity). Also exposed: `cash_total`/`cash_tips`, `zelle_total`/`zelle_tips`, `card_total`/`card_tips` — how the money physically arrived, drawer versus bank.
 
 Actions:
 

@@ -12,6 +12,13 @@
 
                 @include('admin.reports._filter', ['route' => 'admin.reports.sales'])
 
+                @if ($inDrawer && $totals['direct_tips'] > 0)
+                    <div class="text-muted fs-8 mb-4">
+                        Gross, Cash and Tips include ${{ number_format($totals['direct_tips'], 2) }} in direct tips
+                        (no service, or cash on a card-paid service) — they go in the drawer. Orders and the average ticket are sales only.
+                    </div>
+                @endif
+
                 @php
                     $expectedGross = round($totals['subtotal'] + $totals['card_fees'] + $totals['tips'], 2);
                     $grossDrift    = round($expectedGross - $totals['gross'], 2);

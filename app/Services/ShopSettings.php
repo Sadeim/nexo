@@ -44,6 +44,11 @@ class ShopSettings
         'min_lead_minutes' => 0,
         'online_booking_enabled' => true,
         'closed_message' => 'Online booking is closed right now. Please call the shop and we will fit you in.',
+        // Money, not hours, but a shop rule all the same: do tips with no
+        // service go in the drawer (true — Nexo's way) or straight into the
+        // barber's pocket (false — how the reports worked before December
+        // 2026)? EmployeeEarningsService is the one reader.
+        'direct_tips_in_drawer' => true,
     ];
 
     /**
@@ -142,6 +147,16 @@ class ShopSettings
     public function onlineBookingEnabled(): bool
     {
         return (bool) $this->all()['online_booking_enabled'];
+    }
+
+    /**
+     * Whether a direct tip (no service, or cash on a card-paid service) goes
+     * in the drawer like any cash — counted in Cash In and owed to the barber
+     * — or is pocketed on the spot. See EmployeeEarningsService.
+     */
+    public function directTipsInDrawer(): bool
+    {
+        return (bool) $this->all()['direct_tips_in_drawer'];
     }
 
     public function closedMessage(): string

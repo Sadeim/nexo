@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PosOrder;
+use App\Models\Admin;
 use App\Models\PosOrderItem;
+use App\Services\EmployeeEarningsService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,11 +15,16 @@ use Illuminate\Support\Facades\DB;
  * (mobile app); the browser Web POS lives in a separate table and is not
  * mixed in here to keep numbers unambiguous.
  *
+ * Sales and Cashiers read their money from EmployeeEarningsService, the same
+ * source as Transactions and Employee Payroll, so the four agree.
+ *
  * Time boundary: `pos_orders.created_at` in the app timezone. Only orders
  * with status = 'completed' count.
  */
 class ReportsController extends Controller
 {
+    public function __construct(private readonly EmployeeEarningsService $earnings) {}
+
     public function index()
     {
         return view('admin.reports.index');
@@ -30,45 +36,49 @@ class ReportsController extends Controller
     {
         [$from, $to] = $this->parseRange($request, defaultDays: 29);
 
-        $orders = PosOrder::completedIn($from, $to)->where('is_tip_only', false)->get();
+        $orders = $this->earnings->orders($from, $to);
+        $inDrawer = $this->earnings->directTipsInDrawer();
+        $money = $this->earnings->totals($orders, $inDrawer);
 
+        // Gross, Cash/Zelle/Card and Tips are what came in through the shop —
+        // with direct tips in the drawer, those too. Orders and the average
+        // ticket are sales only: a tip with no service is not a ticket.
         $totals = [
-            'orders'     => $orders->count(),
-            'gross'      => (float) $orders->sum('total'),
-            'subtotal'   => (float) $orders->sum('subtotal'),
-            'card_fees'  => (float) $orders->sum('card_fee') + (float) $orders->sum('tip_remainder'),
-            'tips'       => (float) $orders->sum('tip'),
-            'cash'        => (float) $orders->where('payment_method', 'cash')->sum('total'),
-            'card'        => (float) $orders->where('payment_method', 'card')->sum('total'),
-            'zelle'       => (float) $orders->where('payment_method', 'zelle')->sum('total'),
-            'cash_count'  => $orders->where('payment_method', 'cash')->count(),
-            'card_count'  => $orders->where('payment_method', 'card')->count(),
-            'zelle_count' => $orders->where('payment_method', 'zelle')->count(),
-            'avg_ticket' => $orders->count() > 0
-                ? round($orders->sum('total') / $orders->count(), 2)
+            'orders'      => $money['orders'],
+            'gross'       => $money['total'],
+            'subtotal'    => $money['subtotal'],
+            'card_fees'   => $money['fees'],
+            'tips'        => $money['tips_in'],
+            'direct_tips' => $inDrawer ? $money['direct_tips'] : 0.0,
+            'cash'        => $money['cash_total'],
+            'card'        => $money['card_total'],
+            'zelle'       => $money['zelle_total'],
+            'cash_count'  => $money['cash_count'],
+            'card_count'  => $money['card_count'],
+            'zelle_count' => $money['zelle_count'],
+            'avg_ticket'  => $money['orders'] > 0
+                ? round($money['sales_total'] / $money['orders'], 2)
                 : 0.0,
         ];
 
-        // Per-day breakdown
-        $daily = $orders
-            ->groupBy(fn($o) => $o->created_at->format('Y-m-d'))
-            ->map(function ($dayOrders, $date) {
-                return [
-                    'date'       => $date,
-                    'orders'     => $dayOrders->count(),
-                    'subtotal'   => (float) $dayOrders->sum('subtotal'),
-                    'card_fees'  => (float) $dayOrders->sum('card_fee') + (float) $dayOrders->sum('tip_remainder'),
-                    'tips'       => (float) $dayOrders->sum('tip'),
-                    'total'      => (float) $dayOrders->sum('total'),
-                    'cash'       => (float) $dayOrders->where('payment_method', 'cash')->sum('total'),
-                    'zelle'      => (float) $dayOrders->where('payment_method', 'zelle')->sum('total'),
-                    'card'       => (float) $dayOrders->where('payment_method', 'card')->sum('total'),
-                ];
-            })
+        // Per-day breakdown. created_at is stored in the shop's local time,
+        // so its DATE() is the shop's day.
+        $daily = $this->earnings->totalsBy($orders, 'DATE(created_at)', $inDrawer)
+            ->map(fn (array $day, string $date) => [
+                'date'      => $date,
+                'orders'    => $day['orders'],
+                'subtotal'  => $day['subtotal'],
+                'card_fees' => $day['fees'],
+                'tips'      => $day['tips_in'],
+                'total'     => $day['total'],
+                'cash'      => $day['cash_total'],
+                'zelle'     => $day['zelle_total'],
+                'card'      => $day['card_total'],
+            ])
             ->sortByDesc('date')
             ->values();
 
-        return view('admin.reports.sales', compact('from', 'to', 'totals', 'daily'));
+        return view('admin.reports.sales', compact('from', 'to', 'totals', 'daily', 'inDrawer'));
     }
 
     // ---------- Services ----------
@@ -107,41 +117,39 @@ class ReportsController extends Controller
     {
         [$from, $to] = $this->parseRange($request, defaultDays: 29);
 
-        $rows = PosOrder::query()
-            ->completedIn($from, $to)
-            ->where('is_tip_only', false)
-            ->with('admin:id,name,email')
-            ->get()
-            ->groupBy('admin_id')
-            ->map(function ($group) {
-                $first = $group->first();
-                return [
-                    'admin_id' => $first->admin_id,
-                    'name'     => $first->admin->name ?? '—',
-                    'email'    => $first->admin->email ?? '',
-                    'orders'   => $group->count(),
-                    'gross'    => (float) $group->sum('total'),
-                    'cash'     => (float) $group->where('payment_method', 'cash')->sum('total'),
-                    'zelle'    => (float) $group->where('payment_method', 'zelle')->sum('total'),
-                    'card'     => (float) $group->where('payment_method', 'card')->sum('total'),
-                    'fees'     => (float) $group->sum('card_fee') + (float) $group->sum('tip_remainder'),
-                    'tips'     => (float) $group->sum('tip'),
-                ];
-            })
+        $inDrawer = $this->earnings->directTipsInDrawer();
+        $byCashier = $this->earnings->totalsBy($this->earnings->orders($from, $to), 'admin_id', $inDrawer);
+        $admins = Admin::whereIn('id', $byCashier->keys()->filter()->all())->get(['id', 'name', 'email'])->keyBy('id');
+
+        // What each cashier rang up and took in. With direct tips in the
+        // drawer, the tips they put in it count in their cash and gross too.
+        $rows = $byCashier
+            ->map(fn (array $money, string $adminId) => [
+                'admin_id' => $adminId !== '' ? (int) $adminId : null,
+                'name'     => $admins[$adminId]->name ?? '—',
+                'email'    => $admins[$adminId]->email ?? '',
+                'orders'   => $money['orders'],
+                'gross'    => $money['total'],
+                'cash'     => $money['cash_total'],
+                'zelle'    => $money['zelle_total'],
+                'card'     => $money['card_total'],
+                'fees'     => $money['fees'],
+                'tips'     => $money['tips_in'],
+            ])
             ->sortByDesc('gross')
             ->values();
 
         $totals = [
             'orders' => (int) $rows->sum('orders'),
-            'gross'  => (float) $rows->sum('gross'),
-            'cash'   => (float) $rows->sum('cash'),
-            'zelle'  => (float) $rows->sum('zelle'),
-            'card'   => (float) $rows->sum('card'),
-            'fees'   => (float) $rows->sum('fees'),
-            'tips'   => (float) $rows->sum('tips'),
+            'gross'  => round((float) $rows->sum('gross'), 2),
+            'cash'   => round((float) $rows->sum('cash'), 2),
+            'zelle'  => round((float) $rows->sum('zelle'), 2),
+            'card'   => round((float) $rows->sum('card'), 2),
+            'fees'   => round((float) $rows->sum('fees'), 2),
+            'tips'   => round((float) $rows->sum('tips'), 2),
         ];
 
-        return view('admin.reports.cashiers', compact('from', 'to', 'rows', 'totals'));
+        return view('admin.reports.cashiers', compact('from', 'to', 'rows', 'totals', 'inDrawer'));
     }
 
     /**

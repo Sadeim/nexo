@@ -12,6 +12,14 @@
 
                 @include('admin.reports._filter', ['route' => 'admin.reports.cashiers'])
 
+                <div class="text-muted fs-8 mb-4">
+                    @if ($inDrawer)
+                        Cash, Tips and Gross include the direct tips each cashier put in the drawer. Orders are sales only.
+                    @else
+                        Direct tips are kept by the barber, so they are not in any column here.
+                    @endif
+                </div>
+
                 <div class="card card-flush">
                     <div class="card-body pt-0">
                         <div class="table-responsive">
